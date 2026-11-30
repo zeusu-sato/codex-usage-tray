@@ -275,7 +275,7 @@ def current_identity(folder):
                 process.kill()
             process.wait(timeout=1)
             process.stdout.close()
-        matched = re.fullmatch({"claude": r"(\d+\.\d+\.\d+) \(Claude Code\)\s*", "antigravity": r"(?:Antigravity CLI |agy )?v?(\d+\.\d+\.\d+)\s*"}.get(provider_for(folder), r"codex-cli (\S+)\s*"), output)
+        matched = re.fullmatch({"claude": r"(\d+\.\d+\.\d+) \(Claude Code\)\s*", "antigravity": r"(\d+\.\d+\.\d+)\s*"}.get(provider_for(folder), r"codex-cli (\S+)\s*"), output)
         if process.returncode or not matched:
             raise ClientError("Codexのバージョンを確認できません。")
         version = matched.group(1)

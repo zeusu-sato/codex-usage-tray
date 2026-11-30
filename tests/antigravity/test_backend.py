@@ -1,4 +1,6 @@
 ﻿import argparse
+import io
+import json
 import sys
 import tempfile
 import unittest
@@ -44,3 +46,34 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(client_registry.discover(home=root, which=lambda _: None, provider='antigravity', platform_name='linux'), [])
             with self.assertRaises(client_registry.ClientError):
                 client_registry.descriptor(binary, 'cli-path', 'x', provider='antigravity', platform_name='darwin')
+
+    def test_path_and_mac_discovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            binary = root / 'agy.exe'
+            binary.touch()
+            with patch.dict('os.environ', {'LOCALAPPDATA': str(root / 'missing')}):
+                self.assertEqual(client_registry.discover(home=root, which=lambda _: str(binary), provider='antigravity', platform_name='win32')[0]['binary_path'], str(binary.resolve()))
+            mac = root / '.local' / 'bin' / 'agy'
+            mac.parent.mkdir(parents=True)
+            mac.touch()
+            with patch('os.access', return_value=True):
+                self.assertEqual(client_registry.discover(home=root, which=lambda _: None, provider='antigravity', platform_name='darwin')[0]['binary_path'], str(mac.resolve()))
+                wrong = root / 'wrong'
+                wrong.touch()
+                self.assertEqual(client_registry.discover(home=root, which=lambda _: str(wrong), provider='antigravity', platform_name='darwin'), [client_registry.descriptor(mac, 'cli-path', 'Antigravity CLI', provider='antigravity', platform_name='darwin')])
+
+    def test_generic_exception_and_rejected_commands(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for command in backend.COMMANDS:
+                if command == 'usage-check':
+                    continue
+                with self.subTest(command=command), patch('sys.stdout', new_callable=io.StringIO) as output:
+                    backend.main([command, '--provider', 'antigravity', '--data-dir', folder])
+                    result = json.loads(output.getvalue())
+                    self.assertFalse(result.get('ok', result.get('active', False)))
+            with patch('backend.execute', side_effect=ValueError('user@example.invalid')), patch('sys.stdout', new_callable=io.StringIO) as output:
+                backend.main(['ui-status', '--provider', 'antigravity', '--data-dir', folder])
+                result = json.loads(output.getvalue())
+                self.assertIn('Antigravity CLI', result['detail'])
+                self.assertNotIn('user@example.invalid', output.getvalue())
