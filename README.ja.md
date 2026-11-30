@@ -2,13 +2,13 @@
 
 [English](README.md) · [Windows・Mac版ダウンロード](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.5.10) · [プライバシー](docs/PRIVACY.md)
 
-CodexとClaude CodeのUsage残量を、Windowsの通知領域・Macのメニューバーに表示する非公式アプリです。数字とゲージで残量を確認でき、マウスを重ねると残量とリセット時刻を表示します。同じウィンドウから、各利用枠の詳細、Codexのバージョン、任意の追加対策を確認できます。
+Codex、Claude Code、Google AntigravityのUsage残量を、Windowsの通知領域・Macのメニューバーに表示する非公式アプリです。数字とゲージで残量を確認でき、マウスを重ねると残量とリセット時刻を表示します。同じウィンドウから、各利用枠の詳細、Codexのバージョン、任意の追加対策を確認できます。
 
-**v0.5.10はWindows x64・macOS 13以降（Apple Silicon／Intel）向けの初期ベータ版です。UIは日本語です。** OpenAI・Anthropicとは独立した非公式プロジェクトです。
+**v0.5.10はWindows x64・macOS 13以降（Apple Silicon／Intel）向けの初期ベータ版です。UIは日本語です。** OpenAI・Anthropic・Googleとは独立した非公式プロジェクトです。
 
 **v0.5.0でCredit表示を追加しました。** Usageを使い切ってもCreditで使い続けられるときは、トレイの数字を紫で表示します。CodexはCreditの残高、Claudeは追加利用がオンのとき「今月の上限までの残り」です（Claudeは残高ではありません）。[残量表示の読み方](#残量表示の読み方)もご覧ください。
 
-[Linux 試作版](linux/README.ja.md)もソースから起動できます。Kubuntu 26.04 / KDE Wayland で Codex・Claude の実残量表示と5分ごとの更新を確認しています。クライアント選択とバージョン監視にも対応しますが、AIレビュー・追加対策・Linux配布パッケージはまだ含みません。
+[Linux 試作版](linux/README.ja.md)もソースから起動できます。Kubuntu 26.04 / KDE Wayland で Codex・Claude の実残量表示と5分ごとの更新を確認しています。クライアント選択とバージョン監視にも対応しますが、Antigravity・AIレビュー・追加対策・Linux配布パッケージはまだ含みません。
 
 ![Demo：テスト用の残量を表示した、追加対策未設定のアプリ画面](docs/images/demo.png)
 
@@ -28,6 +28,19 @@ CodexとClaude CodeのUsage残量を、Windowsの通知領域・Macのメニュ�
 
 Claudeの監視には既存のClaude Codeとログインが必要で、AIレビューにはCodexも必要です。Claudeの候補を別途ONにすると、`%USERPROFILE%\.claude`（または`CLAUDE_CONFIG_DIR`）のグローバル`CLAUDE.md`へ条件付きブロックを追加します。Codexの適用先は引き続き`AGENTS.md`です。クライアント本体・認証情報は同梱しません。
 
+## Antigravity
+
+**v0.6.0でGoogle Antigravityの残量表示を追加しました。** 3つ目のトレイアイコンと **Antigravity** タブに表示します。
+
+- 大きな数字とアイコンは、Geminiの週間枠と5時間枠のうち少ないほうです。一覧にはGemini Weekly、Gemini 5時間枠、Claude/GPT Weekly、Claude/GPT 5時間枠の4行を表示します。取得間隔は、ほかの製品と同じ5分です。
+- 公式のAntigravity CLI `agy` のインストールとログインが必要です。Windowsでは、PowerShellで`irm https://antigravity.google/cli/install.ps1 | iex`を実行して入手できます。
+- agyには残量を返す公開の仕組みがなく、`agy acp`でも利用枠を取得できません。そのため、見えない疑似端末でagyを起動し、`/usage`と入力して表示された画面の文字を読み取ります。疑似端末はWindowsではConPTY、Macではptyです。読み終えたらEscとCtrl+Cで終了します。**CLIの画面を読む非公式な方法のため、agyの更新で画面が変わると読めなくなることがあります。** そのときは未確認と表示し、推測した値は出しません。
+- agyへ送るキーは`/usage`・Enter・Esc・Ctrl+Cと、端末として必要な応答だけです。Enterは、`/usage`がコマンド候補として認識されたときだけ押します。プロンプトは送らず、Usageを消費しません。ログイン画面、初回設定、フォルダーの信頼の確認が表示されたときは、何も入力せずに失敗として扱います。30秒で終わらない場合は強制終了します。
+- agyは`%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`で起動します。Macでは`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`です。フォルダーの信頼の確認が出ると「agy の初期設定が済んでいません」と表示します。このフォルダーでagyを一度起動し、フォルダーを信頼してください。
+- 画面のメールアドレスは、ローカルのsaltを使ったHMAC-SHA256の識別値にしてから捨てます。画面の文字は保存もログ出力もしません。agyの認証情報や設定ファイルは読みません。アプリ自身の外部通信は増えていません。agy自身の通信と記録はagyの設定に従います。
+- リセット時刻は、agyが表示する残り時間から換算した目安です。1分程度ずれることがあります。
+- AntigravityタブにはAIレビュー、追加対策、バージョン監視はありません。
+
 ## Mac版
 
 **v0.4.0でMacのメニューバー版を追加しました。** 2つの残量アイコン・共通画面・ネイティブのON/OFFスイッチ・クライアント選択・任意のログイン時起動に対応します。通常監視ではAI推論を使いません。AIレビューは「はい」を選んだ場合だけTerminalで開き、モデル選択などの対話操作も保ちます。
@@ -42,7 +55,7 @@ Apple Siliconは`macos-arm64`、Intel Macは`macos-x86_64`のZIPを展開し、*
 
 ## 使い始める
 
-1. 使用するCodex・Claude Codeを別途インストールし、それぞれでログインしてください。VS Code / VS Code Insidersの拡張機能、または`PATH`上のネイティブ実行ファイルを検出します。Claudeは版を確認できた**2.1.263以降の安定版**と互換性のある残量応答が必要です。未導入側は未確認表示になります。このアプリのためにClaudeを旧版へ戻す必要はありません。
+1. 使用するCodex・Claude Code・Antigravity CLIを別途インストールし、それぞれでログインしてください。VS Code / VS Code Insidersの拡張機能、または`PATH`上のネイティブ実行ファイルを検出します。Claudeは版を確認できた**2.1.263以降の安定版**と互換性のある残量応答が必要です。未導入側は未確認表示になります。このアプリのためにClaudeを旧版へ戻す必要はありません。
 2. [Releases](https://github.com/zeusu-sato/codex-usage-tray/releases/latest)から`CodexUsageTray-Setup-<版>.exe`をダウンロードして実行します。管理者権限は不要で、`%LOCALAPPDATA%\Programs\CodexUsageTray`にインストールします。インストーラは未署名のため、初回はSmartScreenの警告が出ます。**詳細情報** → **実行** で進めてください。PythonやAnacondaのインストールは不要です。Codex・Claude Code本体は同梱していません。ZIP版も引き続き配布しています。ZIP版は**フォルダー全体を展開**し、`backend`フォルダーと同じ場所で`CodexUsageTray.exe`を起動します。
 3. 同じ製品の対応クライアントが複数ある場合、初期状態ではVS Code / VS Code Insidersに登録中の拡張機能を監視します。`PATH`上のネイティブCLIは各トレイアイコンのメニューから選べますが、拡張機能がある間は自動では選びません。両方のエディターに登録されている場合は監視対象を選んでください。エディターの登録から外れた旧フォルダー（エディターのターミナルが残した`PATH`の参照を含む）は別のインストールとして数えず、`PATH`の後ろにある単体CLIは引き続き検出します。CodexとClaudeの選択は独立しています。
 4. 常に残量を表示するには、Windowsの **^** 内からアイコンを通知領域へドラッグしてください。表示位置はWindows側の設定です。[Microsoft公式の説明](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows)でもこの操作を案内しています。
@@ -53,7 +66,7 @@ Apple Siliconは`macos-arm64`、Intel Macは`macos-x86_64`のZIPを展開し、*
 
 起動時と、常駐中の **5分ごと** に残量を取得します。**更新** または **今すぐ確認** でも取得できますが、短時間に連続した操作は間隔を制限します。インストール済みCodexのapp-serverに対し、公式の`account/rateLimits/read`で利用制限のメタデータを取得します。この定期確認ではAIの会話や推論ターンを開始しません。[公式app-serverドキュメント](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt)
 
-大きな数字は、各製品で対象とする枠のうち最も少ない残量です。Codexは**Codex用の利用枠**、Claudeは上記の全体5時間枠・週間枠を使います。ウィンドウには各枠のリセット時刻も表示します。別モデル用の枠や予備枠を混ぜて計算しません。
+大きな数字は、各製品で対象とする枠のうち最も少ない残量です。Codexは**Codex用の利用枠**、Claudeは上記の全体5時間枠・週間枠、AntigravityはGeminiの週間枠・5時間枠を使います。ウィンドウには各枠のリセット時刻も表示します。別モデル用の枠や予備枠を混ぜて計算しません。
 
 | 表示 | 意味 |
 | --- | --- |
@@ -100,9 +113,9 @@ AIレビューでは報告書を作り、必要に応じて追加指示を提案
 
 ## 保存データ・困ったとき・削除
 
-保存先は`%LOCALAPPDATA%\CodexUsageTray`です。最小限の残量記録、対象Codexと監視基準、通知への回答、AIレビューの結果、対策状態を保存します。AGENTSのバックアップには個人の指示内容が含まれる場合があります。これらを配布ZIPに含めません。アプリは認証情報を読み取り・コピーせず、ログインはインストール済みCodexが扱います。アプリ独自のアクセス解析はありません。Codex自身の通信・ログ・データ設定は引き続き適用されます。[プライバシーの詳細](docs/PRIVACY.md)
+保存先は`%LOCALAPPDATA%\CodexUsageTray`です。最小限の残量記録、対象Codexと監視基準、通知への回答、AIレビューの結果、対策状態を保存します。AGENTSのバックアップには個人の指示内容が含まれる場合があります。これらを配布ZIPに含めません。アプリは認証情報を読み取り・コピーせず、ログインはインストール済みの各クライアントが扱います。Antigravityの画面の文字とメールアドレスは保存しません。アプリ独自のアクセス解析はありません。Codex自身の通信・ログ・データ設定は引き続き適用されます。[プライバシーの詳細](docs/PRIVACY.md)
 
-`?`が表示されたら、選択したCodexまたはClaudeとそのログイン状態を確認し、**今すぐ確認** または **更新** を実行してウィンドウの説明を読んでください。未対応のアカウント、非互換の応答、クライアント未検出、接続不能などで未確認になる場合があります。版変更の通知だけを理由に、残量取得のためのAIレビューは必要ありません。このアプリからログインしたり、トークンを貼り付けたりする必要もありません。
+`?`が表示されたら、選択したCodex、Claude、またはAntigravity CLIとそのログイン状態を確認し、**今すぐ確認** または **更新** を実行してウィンドウの説明を読んでください。未対応のアカウント、非互換の応答、クライアント未検出、接続不能などで未確認になる場合があります。版変更の通知だけを理由に、残量取得のためのAIレビューは必要ありません。このアプリからログインしたり、トークンを貼り付けたりする必要もありません。
 
 削除するときは、先に有効な追加対策を無効にします。インストーラ版はWindowsの **設定** → **アプリ** からアンインストールします。このとき、アプリが作ったログイン時起動のショートカットも削除します。ZIP版は、ログイン時起動も無効にし、**終了** を選んでから展開フォルダーを削除します。どちらの場合も`%LOCALAPPDATA%\CodexUsageTray`は残るため、報告書やバックアップが不要な場合だけ削除してください。移動する場合も、実行ファイルへの参照を持つ追加対策とログイン時起動を先に無効にしてください。
 
