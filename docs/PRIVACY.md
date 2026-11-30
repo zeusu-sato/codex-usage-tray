@@ -1,9 +1,9 @@
 # Privacy / プライバシー
 
-The experimental Linux source UI uses the same shared metadata backend and provider data separation. State is stored under `${XDG_DATA_HOME:-$HOME/.local/share}/CodexUsageTray`; relative XDG paths use the default. The Linux UI exposes quota reads, client selection, and version monitoring only. See the [Linux guide](../linux/README.ja.md).
-Linux 試作版も共通の取得処理と製品別保存先を使います。保存先は `${XDG_DATA_HOME:-$HOME/.local/share}/CodexUsageTray`（相対 XDG パスは既定値に戻します）です。Linux UI は残量取得・クライアント選択・バージョン監視に対応します。[Linux の説明](../linux/README.ja.md)もご覧ください。
+The experimental Linux source UI uses the same shared metadata backend and provider data separation. State is stored under `${XDG_DATA_HOME:-$HOME/.local/share}/CodexUsageTray`; relative XDG paths use the default. The Linux UI exposes quota reads, client selection, and version monitoring only, and does not support Antigravity. See the [Linux guide](../linux/README.ja.md).
+Linux 試作版も共通の取得処理と製品別保存先を使います。保存先は `${XDG_DATA_HOME:-$HOME/.local/share}/CodexUsageTray`（相対 XDG パスは既定値に戻します）です。Linux UI は残量取得・クライアント選択・バージョン監視に対応し、Antigravity には対応しません。[Linux の説明](../linux/README.ja.md)もご覧ください。
 
-This document describes **v0.5.10**, including experimental Claude Code support and Credit mode. This is an independent local Windows and macOS application with no project-operated telemetry or analytics endpoint. The only recurring connection the app itself makes is the anonymous release check described below.
+This document describes **v0.6.0**, including experimental Claude Code support, Credit mode, and Google Antigravity support. This is an independent local Windows and macOS application with no project-operated telemetry or analytics endpoint. The only recurring connection the app itself makes is the anonymous release check described below.
 
 ## Routine operation
 
@@ -19,13 +19,19 @@ The **2.1.263 and 2.1.266 Windows binaries** were statically inspected for this 
 
 Global five-hour and weekly quota amounts, reset times, up to four sanitized model-scoped names and quota amounts and reset times, and the four extra-usage fields described below leave the adapter, with an optional pseudonymous account scope. The scope is HMAC-SHA256 of bounded account email and, when present, organization, API-provider and token-source **metadata**, using an app-generated 32-byte random salt. Raw account fields are processed only in memory and are not returned, logged, or saved. Token-source metadata describes the authentication source; it is not an authentication token. The salt is local app data, not a provider credential. Missing or invalid account identity prevents history-based forecasting.
 
-The two tray icons may read symbol images from installed official VS Code / Insiders extensions. Images are rendered at 18% opacity, are not uploaded or bundled, and can be absent without preventing numeric quota display.
+### Antigravity
+
+`agy` has no public way to report quota. The app starts the installed official Antigravity CLI `agy` in a hidden pseudoterminal, ConPTY on Windows and a pty on macOS, in the app's own `providers\antigravity\agy-workspace` folder. It types `/usage` and reads the text on that screen. This is an unofficial method; an `agy` update that changes the screen leaves the value unknown. The only keys sent are `/usage`, Enter, Esc, Ctrl+C, and terminal replies such as the cursor position. Enter is sent only after `/usage` is recognized as the first command suggestion. No prompt is sent and no Usage is consumed. If a login, first-run setup, or folder-trust screen appears, nothing is typed and the read fails. Esc and Ctrl+C close `agy` afterward; a read is stopped after 30 seconds at most.
+
+The app does not read `agy` credentials or settings files. The email address shown on the screen is turned in memory into an HMAC-SHA256 identifier with the local random salt and then discarded. Screen text is neither saved nor logged. The quota cache keeps the Gemini and Claude/GPT five-hour and weekly percentages and reset times, the salt, the identifier, and bounded Gemini history for forecasts. `agy` itself handles its login, networking, and logging under its own settings.
+
+The tray icons may read symbol images from installed official VS Code / Insiders extensions. Images are rendered at 18% opacity, are not uploaded or bundled, and can be absent without preventing numeric quota display. The Antigravity icon uses no symbol image.
 
 ## Local storage
 
 The default data directory is `%LOCALAPPDATA%\CodexUsageTray`. A custom `--data-dir` keeps the same kinds of files at the chosen path.
 
-Codex retains that directory and Claude uses its `providers\claude` subdirectory. Client selection, quota cache, review records, and policy state are separate. The Claude quota cache additionally holds the random scope salt, HMAC identifier, and a local transport revision used to retry a previously blocked read after an app update; changed scope restarts history. This is pseudonymization, not encryption or guaranteed anonymity.
+Codex retains that directory, Claude uses its `providers\claude` subdirectory, and Antigravity uses `providers\antigravity`. Client selection, quota cache, review records, and policy state are separate. The Claude quota cache additionally holds the random scope salt, HMAC identifier, and a local transport revision used to retry a previously blocked read after an app update; changed scope restarts history. This is pseudonymization, not encryption or guaranteed anonymity.
 
 | Data | Purpose |
 | --- | --- |
@@ -59,7 +65,7 @@ Reading a completed report or switching an existing proposal on/off does not its
 
 ## macOS-specific storage and launch behavior
 
-The Mac edition stores state under `~/Library/Application Support/CodexUsageTray`, with the same isolated `providers/claude` subtree. A local instance lock prevents duplicate menu-bar monitors. Optional login startup uses macOS `SMAppService`, not a Windows Startup shortcut. User-facing state and ordinary quota checks retain the same no-inference boundary.
+The Mac edition stores state under `~/Library/Application Support/CodexUsageTray`, with the same isolated `providers/claude` and `providers/antigravity` subtrees. A local instance lock prevents duplicate menu-bar monitors. Optional login startup uses macOS `SMAppService`, not a Windows Startup shortcut. User-facing state and ordinary quota checks retain the same no-inference boundary.
 
 After an explicit Yes, a private executable `.command` launcher is placed inside that approved review's local folder and opened in Terminal. It contains literal, quoted paths and arguments, not credentials, and preserves the interactive review/model-selection flow. macOS clients handle their own existing authentication, which may involve Keychain; this app does not read or copy Keychain entries.
 
@@ -71,7 +77,7 @@ For a public bug report, prefer the app version, operating-system version, selec
 
 ## 日本語
 
-Claude Codeの試験対応とCreditモードを含む**v0.5.10**について説明しています。
+Claude Codeの試験対応、Creditモード、Google Antigravity対応を含む**v0.6.0**について説明しています。
 
 このアプリ独自のアクセス解析やテレメトリー送信先はありません。定期的な残量取得は、インストール済みCodexを通して公式の`account/rateLimits/read`を呼びます。AIの会話・推論ターンは開始しませんが、残量を取得するCodex自身はサービスと通信する場合があります。バージョン確認はローカル処理です。アプリ自身の定期的な通信は、次に示す匿名のリリース確認だけです。
 
@@ -80,6 +86,10 @@ Claude対応は、版を確認できた**2.1.263以降の安定版**で内部`in
 公式Windows版2.1.263・2.1.266の該当処理を静的に確認していますが、すべての将来版やMacの実アカウントでの動作を保証するものではありません。11月1日にM1 Macの実アカウントでv0.5.1によるClaudeの週間枠の残量取得を確認しましたが、claude.aiの値との一致は未確認です。取得用プロセスはsafe modeで起動し、ユーザー・プロジェクト設定、ツール、ブラウザー連携、セッション保存を無効にして、継承したVS Code連携用の環境変数を除きます。ただしClaude自身の認証や管理者設定は適用され、safe modeでも管理者設定のhookは動作し得ます。[公式CLI仕様](https://code.claude.com/docs/en/cli-reference)に従う範囲です。クライアント更新で旧追加対策は停止しますが、その判定だけで互換性のある残量取得を止めることはありません。
 
 Claudeでは全体の5時間枠・週間枠と追加利用の4フィールドを取得し、メールと任意の組織・API提供元・認証元のメタデータから、メモリー上でHMAC-SHA256の識別値を作ります。アプリが生成した32バイトのランダムsaltを使い、**アカウント情報の原文は返却・ログ出力・保存しません**。認証元の名称はトークンそのものではありません。saltも認証情報ではなく、ローカル生成データです。識別できない場合は履歴からの予測を行いません。
+
+Antigravityには残量を返す公開の仕組みがありません。そのため、インストール済みの公式CLIの`agy`を、WindowsではConPTY、Macではptyによる見えない疑似端末で、アプリ専用の`providers\antigravity\agy-workspace`フォルダーから起動します。`/usage`と入力し、表示された画面の文字を読み取ります。非公式な読み方のため、agyの更新で画面が変わると未確認表示になります。送るキーは`/usage`・Enter・Esc・Ctrl+Cと、カーソル位置などの端末の応答だけです。Enterは`/usage`がコマンド候補の先頭に出たときだけ送ります。プロンプトは送らず、Usageを消費しません。ログイン画面・初回設定・フォルダー信頼の確認が出たときは何も入力せず、取得失敗として扱います。読み取り後はEscとCtrl+Cで終了し、30秒を超えると強制終了します。
+
+agyの認証情報や設定ファイルは読みません。画面のメールアドレスは、ローカルのsaltを使ってメモリー上でHMAC-SHA256の識別値に変え、原文は捨てます。画面の文字は保存もログ出力もしません。残量キャッシュには、GeminiとClaude/GPTの5時間枠・週間枠の残量とリセット時刻、salt、識別値、予測用のGeminiの上限付き履歴を保存します。agy自身の認証・通信・記録はagyの設定に従います。保存先は`providers\antigravity`です。
 
 消費ペースの概算には、既存の5分ごとの取得結果から、各利用枠について最大24時間・289点の時刻と残量だけを保存します。保存先は既存の残量キャッシュです。AI推論、追加の通信、会話内容や作業内容の収集は行いません。
 
@@ -99,7 +109,7 @@ Windows版は、起動の約15秒後とその後24時間ごと、またウィン
 
 Claudeの候補を別途有効にした場合は、`%USERPROFILE%\.claude`（または`CLAUDE_CONFIG_DIR`）の`CLAUDE.md`が対象です。製品ごとのスイッチは独立しています。CLAUDEのバックアップにも元の私的な指示が含まれます。
 
-Mac版の保存先は`~/Library/Application Support/CodexUsageTray`です。Claudeの状態は同じ構造の`providers/claude`へ分離します。ログイン時起動はMacのログイン項目登録を使います。「はい」の後だけ、承認済みのAIレビュー用フォルダーへ引数を安全に引用した`.command`を作り、Terminalで対話形式のAIレビューを開きます。アプリはKeychainの内容を読み取り・コピーしません。削除前に追加対策とログイン時起動をOFFにしてください。
+Mac版の保存先は`~/Library/Application Support/CodexUsageTray`です。ClaudeとAntigravityの状態は、同じ構造の`providers/claude`と`providers/antigravity`へ分離します。ログイン時起動はMacのログイン項目登録を使います。「はい」の後だけ、承認済みのAIレビュー用フォルダーへ引数を安全に引用した`.command`を作り、Terminalで対話形式のAIレビューを開きます。アプリはKeychainの内容を読み取り・コピーしません。削除前に追加対策とログイン時起動をOFFにしてください。
 
 ## Credit mode
 
