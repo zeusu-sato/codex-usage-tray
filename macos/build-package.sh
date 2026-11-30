@@ -14,7 +14,7 @@ if [[ -e "$APP" ]]; then echo 'Choose a clean build directory; an app already ex
 export PYTHONPATH="$ROOT/src"
 "$WORK/venv/bin/python" -m unittest discover -s "$ROOT/tests" -q
 bash "$ROOT/macos/build-ui.sh"
-"$WORK/venv/bin/python" -m PyInstaller --noconfirm --onedir --console --name CodexUsageBackend \
+"$WORK/venv/bin/python" -m PyInstaller --noconfirm --onedir --console --hidden-import quota_support.agy_session --name CodexUsageBackend \
   --target-architecture "$ARCH" --paths "$ROOT/src" --distpath "$WORK/backend-dist" --workpath "$WORK/work" --specpath "$WORK" "$ROOT/src/backend.py"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$ROOT/build/macos-ui/CodexUsageTray" "$APP/Contents/MacOS/CodexUsageTray"

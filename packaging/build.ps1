@@ -23,7 +23,7 @@ try {
         & $Python -m pip install --disable-pip-version-check -r (Join-Path $PSScriptRoot 'requirements-build.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Build dependency installation failed' }
     }
-    & $Python -m PyInstaller --noconfirm --onedir --console --name CodexUsageBackend --paths (Join-Path $root 'src') --distpath (Join-Path $buildRoot 'backend-dist') --workpath (Join-Path $buildRoot 'work') --specpath $buildRoot (Join-Path $root 'src\backend.py')
+    & $Python -m PyInstaller --noconfirm --onedir --console --hidden-import quota_support.agy_session --name CodexUsageBackend --paths (Join-Path $root 'src') --distpath (Join-Path $buildRoot 'backend-dist') --workpath (Join-Path $buildRoot 'work') --specpath $buildRoot (Join-Path $root 'src\backend.py')
     if ($LASTEXITCODE -ne 0) { throw 'Backend packaging failed' }
     $package = Join-Path $buildRoot 'CodexUsageTray'
     [void][System.IO.Directory]::CreateDirectory($package)
