@@ -88,7 +88,7 @@ final class Backend: BackendCalling {
     func call(_ command: String, provider: String, extra: [String] = []) throws -> Reply {
         let commands = ["status", "ui-status", "ui-enable", "ui-disable", "monitor-check", "monitor-notified", "usage-check",
                         "client-list", "client-select", "review-status", "review-decide", "review-latest"]
-        guard commands.contains(command), ["codex", "claude"].contains(provider) else {
+        guard commands.contains(command), ["codex", "claude", "antigravity"].contains(provider) else {
             throw TrayError.message("この操作は通常のバックエンド呼び出しでは実行できません。")
         }
         let child: Child

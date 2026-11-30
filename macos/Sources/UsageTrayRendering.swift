@@ -10,6 +10,7 @@ extension UsageController {
     func render() {
         guard window != nil else { return }
         let state = states[selected]
+        for view in policyRows { view.isHidden = state.id == "antigravity" }
         feedback.stringValue = state.feedback
         selector.selectedSegment = selected
         let credit = state.remaining == nil ? nil : state.credit
@@ -31,7 +32,7 @@ extension UsageController {
         forecastTitle.toolTip = forecastNote.isEmpty ? nil : forecastNote
         policyTitle.stringValue = state.policy.text("title").isEmpty ? "追加対策" : state.policy.text("title")
         policyDetail.stringValue = state.policy.text("detail")
-        policyDetail.isHidden = policyDetail.stringValue.isEmpty
+        policyDetail.isHidden = state.id == "antigravity" || policyDetail.stringValue.isEmpty
         let policyTooltip = state.policy.text("tooltip")
         policyTitle.toolTip = policyTooltip.isEmpty ? nil : policyTooltip
         policyDetail.toolTip = policyTitle.toolTip
@@ -43,7 +44,7 @@ extension UsageController {
         let needsAction = !monitorOk || (state.monitor.flag("mismatch") && state.monitor.flag("policy_stopped"))
         monitorTitle.stringValue = needsAction ? state.monitor.text("title") : ""
         monitorDetail.stringValue = !needsAction ? "" : monitorOk ? state.monitor.text("current_label") : state.monitor.text("detail")
-        monitorTitle.isHidden = !needsAction; monitorDetail.isHidden = !needsAction
+        monitorTitle.isHidden = state.id == "antigravity" || !needsAction; monitorDetail.isHidden = state.id == "antigravity" || !needsAction
         clientButton.toolTip = ([state.monitor.text("title"), state.monitor.flag("mismatch") ? state.monitor.text("detail") : "", state.monitor.text("baseline_label"), state.monitor.text("current_label"), state.monitor.text("checked_label")] + ["残量は5分ごと、バージョンは15分ごとに確認します。通常監視はAI推論を使いません。"]).filter { !$0.isEmpty }.joined(separator: "\n")
         refreshButton.isEnabled = !state.busy; clientButton.isEnabled = !state.busy && !promptVisible
         reviewButton.isEnabled = !state.busy && !promptVisible && state.monitor.flag("ok") && !state.monitor.text("signature").isEmpty

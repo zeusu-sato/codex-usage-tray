@@ -2,8 +2,8 @@ import AppKit
 import ServiceManagement
 
 func usageWindowTitle(_ version: String?) -> String {
-    guard let version = version, !version.isEmpty else { return "Codex + Claude Usage" }
-    return "Codex + Claude Usage " + version
+    guard let version = version, !version.isEmpty else { return "Codex + Claude + Antigravity Usage" }
+    return "Codex + Claude + Antigravity Usage " + version
 }
 
 extension UsageController {
@@ -51,6 +51,7 @@ extension UsageController {
             forecastTitle, line, row([policyTitle, spacer(), policyState, policySwitch]), policyDetail,
             row([reviewButton, reportButton, spacer()]), feedback, monitorTitle, monitorDetail,
             row([clientButton, spacer()]), line2, row([loginButton, spacer(), quitButton])])
+        policyRows = [line, stack.arrangedSubviews[7], policyDetail, stack.arrangedSubviews[9], feedback, monitorTitle, monitorDetail, stack.arrangedSubviews[13]]
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12; stack.translatesAutoresizingMaskIntoConstraints = false
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false

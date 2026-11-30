@@ -3,15 +3,15 @@ import AppKit
 extension UsageController {
     func refreshAll(usage: Bool, monitor: Bool) { for state in states { refresh(state, usage: usage, monitor: monitor) } }
     func refresh(_ state: ProviderState, usage: Bool, monitor: Bool) {
-        guard !exiting, !state.busy else { return }
+        guard !exiting, !state.busy, state.id != "antigravity" || usage else { return }
         state.busy = true; render()
         let generation = state.generation
         DispatchQueue.global(qos: .utility).async {
             var quota: Reply?, version: Reply?, policy: Reply?, failure: String?
             do {
                 if usage { quota = try self.backend.call("usage-check", provider: state.id, extra: []) }
-                if monitor { version = try self.backend.call("monitor-check", provider: state.id, extra: []) }
-                policy = try self.backend.call("ui-status", provider: state.id, extra: [])
+                if monitor && state.id != "antigravity" { version = try self.backend.call("monitor-check", provider: state.id, extra: []) }
+                if state.id != "antigravity" { policy = try self.backend.call("ui-status", provider: state.id, extra: []) }
             } catch { failure = error.localizedDescription }
             DispatchQueue.main.async {
                 guard !self.exiting, state.generation == generation else { return }
