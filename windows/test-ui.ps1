@@ -20,6 +20,20 @@ $native = $null
 $second = $null
 $third = $null
 try {
+    $symbols = [Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath($AssemblyPath)).GetType('TraySymbols', $true)
+    $maskMethod = $symbols.GetMethod('AntigravityMask', [Reflection.BindingFlags]'Static,NonPublic')
+    $logoRoot = Join-Path $testRoot 'Antigravity IDE'
+    if ($null -ne $maskMethod.Invoke($null, [object[]]@([string]$logoRoot))) { throw 'Missing Antigravity logo must return null' }
+    $logoPath = Join-Path $logoRoot 'resources\app\resources\win32\code_150x150.png'
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($logoPath))
+    $fixture = New-Object Drawing.Bitmap 4, 4
+    $fixture.SetPixel(1, 2, [Drawing.Color]::FromArgb(128, 0, 80, 180))
+    $fixture.Save($logoPath, [Drawing.Imaging.ImageFormat]::Png)
+    $fixture.Dispose()
+    $mask = $maskMethod.Invoke($null, [object[]]@([string]$logoRoot))
+    if ($null -eq $mask -or $mask.Width -ne 1 -or $mask.Height -ne 1 -or $mask.GetPixel(0, 0).A -ne 128 -or $mask.GetPixel(0, 0).R -ne 255) { throw 'Antigravity alpha mask is incorrect' }
+    $mask.Dispose()
+    Write-Output 'PASS: Antigravity color alpha mask and missing logo.'
     $data = Join-Path $testRoot 'profile with spaces 日本語'
     Write-Fixture $data @{ remaining = 98 }
     $window = [PublicUiTest]::Start([System.IO.Path]::GetFullPath($AssemblyPath), $fixtureBackend, $data, 150)
