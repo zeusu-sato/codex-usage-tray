@@ -1,4 +1,4 @@
-﻿"""Terminal screen state used by the Antigravity session."""
+"""Terminal screen state used by the Antigravity session."""
 import codecs
 import re
 import unicodedata
@@ -175,3 +175,108 @@ class _Screen:
                     self.cells.insert(self.bottom, [" "] * self.columns)
         elif final == "n" and nums[0] == 6 and self.reply:
             self.reply(f"\x1b[{self.y + 1};{self.x + 1}R".encode("ascii"))
+
+
+def _spawn_terminal(argv, cwd, env, cols, rows):
+    import os
+    if os.name == "nt":
+        from quota_support.conpty import ConPtyProcess
+        return ConPtyProcess.spawn(argv, cwd, env, cols, rows)
+    from quota_support.posix_pty import PosixPtyProcess
+    return PosixPtyProcess.spawn(argv, cwd, env, cols, rows)
+
+
+def capture_usage_screen(binary: str, workspace: str, *, timeout: float = 30.0) -> list[str]:
+    return _capture_usage_screen([binary], workspace, timeout=timeout)
+
+
+def _capture_usage_screen(argv, workspace, *, timeout=30.0):
+    import os
+    import time
+    from external_process import environment
+    from quota_support.errors import QuotaError
+
+    os.makedirs(workspace, exist_ok=True)
+    env = environment()
+    env.update(AGY_CLI_DISABLE_AUTO_UPDATE="1", TERM="xterm-256color")
+    terminal = _spawn_terminal(argv, workspace, env, 160, 100)
+    sent = set()
+    phase = 1
+
+    def send(data):
+        if data not in (b"/usage", b"\r", b"\x1b", b"\x03", b"\x04") and not re.fullmatch(rb"\x1b\[\d+;\d+R", data):
+            raise ValueError("invalid terminal input")
+        if data in (b"/usage", b"\r"):
+            if data in sent:
+                raise ValueError("duplicate terminal input")
+            sent.add(data)
+        terminal.write(data)
+
+    screen = _Screen(reply=send)
+    deadline = time.monotonic() + max(0, timeout)
+    last = screen.lines()
+    changed = time.monotonic()
+
+    def read_until(end):
+        nonlocal last, changed
+        try:
+            data = terminal.read(max(0, min(0.05, end - time.monotonic())))
+        except EOFError:
+            raise QuotaError("process_exit") from None
+        if data:
+            screen.feed(data)
+            current = screen.lines()
+            if current != last:
+                changed = time.monotonic()
+                last = current
+        elif not terminal.alive():
+            raise QuotaError("process_exit")
+
+    try:
+        while time.monotonic() < deadline:
+            read_until(deadline)
+            text = "\n".join(last).lower()
+            if re.search(r"\b(sign\s*in|log\s*in|login|authenticate|authentication)\b|https?://\S*(?:auth|login|signin)", text):
+                raise QuotaError("not_logged_in")
+            if re.search(r"\b(theme|color scheme|colour scheme|alt.screen|inline|trust)\b", text):
+                raise QuotaError("setup_required")
+            if (any(re.fullmatch(r"\s*>\s*", line) for line in last)
+                    and any(" · " in line for line in last)
+                    and time.monotonic() - changed >= 0.5):
+                break
+        else:
+            raise QuotaError("timeout")
+        phase = 2
+        send(b"/usage")
+        echo_deadline = min(deadline, time.monotonic() + 3)
+        while time.monotonic() < echo_deadline:
+            read_until(echo_deadline)
+            if any(re.fullmatch(r"\s*>\s*/usage\s*", line) for line in last):
+                break
+        else:
+            raise QuotaError("usage_screen_missing")
+        phase = 3
+        send(b"\r")
+        while time.monotonic() < deadline:
+            read_until(deadline)
+            text = "\n".join(last)
+            if all(marker in text for marker in ("Models & Quota", "GEMINI MODELS", "Five Hour Limit Remaining")) and time.monotonic() - changed >= 0.5:
+                return list(last)
+        raise QuotaError("usage_screen_missing")
+    finally:
+        try:
+            if phase >= 2 and terminal.alive():
+                for data in (b"\x1b", b"\x03", b"\x03"):
+                    try:
+                        send(data)
+                    except (OSError, EOFError):
+                        break
+                    time.sleep(0.3)
+                end = time.monotonic() + 2
+                while terminal.alive() and time.monotonic() < end:
+                    time.sleep(0.05)
+        finally:
+            try:
+                terminal.terminate_tree()
+            finally:
+                terminal.close()

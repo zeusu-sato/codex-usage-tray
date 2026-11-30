@@ -16,7 +16,7 @@ IDENTITY = {"client_id": "cli-path", "cli_version": "1.5.20", "extension_version
 
 class QuotaTests(unittest.TestCase):
     def test_capture_cache_and_private_data(self):
-        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch.dict(sys.modules, {'quota_support.agy_session': types.SimpleNamespace(capture_usage_screen=lambda *a: LINES)}):
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', return_value=LINES):
             now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
             result = quota.quota_command(folder, now)
             self.assertTrue(result['ok'])
@@ -32,7 +32,7 @@ class QuotaTests(unittest.TestCase):
 
     def test_error_and_previous_value(self):
         session = types.SimpleNamespace(capture_usage_screen=lambda *a: LINES)
-        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch.dict(sys.modules, {'quota_support.agy_session': session}):
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', side_effect=lambda *a: session.capture_usage_screen(*a)):
             now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
             quota.quota_command(folder, now)
             def fail(*args):
