@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 
 from quota_support.agy_session import _Screen
 
@@ -54,9 +54,11 @@ class SessionTests(unittest.TestCase):
             def __init__(self):
                 self.writes = []
                 self.terminated = self.closed = False
-                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
             def write(self, data):
                 self.writes.append(data)
+                if data == b"\x1b" and mode == "banner_words":
+                    self.pending = b"\x1b[2J\x1b[H>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"
                 if data == b"/usage":
                     self.pending = {"hint": b"\x1b[1;1H\x1b[2K/usage  Show models & quota\r\n\x1b[2K> /usage\r\n\x1b[2K", "ambiguous": b"\x1b[1;1H\x1b[2K> /usage\r\n\x1b[2K> /usage\r\n/usage  Show models & quota"}.get(mode, b"\x1b[1;1H\x1b[2K> /usage\r\n/usage  Show models & quota")
                 if data == b"\r":
@@ -90,6 +92,20 @@ class SessionTests(unittest.TestCase):
                 result, writes = self.run_session(mode)
                 self.assertEqual(result, "usage_screen_missing")
                 self.assertNotIn(b"\r", writes)
+
+    def test_banner_words(self):
+        result, writes = self.run_session("banner_words", 3)
+        self.assertIn("Models & Quota", "\n".join(result))
+        self.assertEqual(writes[:3], [b"\x1b", b"/usage", b"\r"])
+        self.assertEqual(writes.count(b"/usage"), 1)
+        self.assertEqual(writes.count(b"\r"), 1)
+
+    def test_banner_security(self):
+        for mode, expected in (("banner_trust", "setup_required"), ("banner_inner_trust", "setup_required")):
+            with self.subTest(mode=mode):
+                result, writes = self.run_session(mode, 1)
+                self.assertEqual(result, expected)
+                self.assertEqual(writes, [])
 
     def test_safe_failures(self):
         for mode, expected in (("login", "not_logged_in"), ("setup", "setup_required"), ("trust", "setup_required"), ("silent", "timeout"), ("exit", "process_exit")):

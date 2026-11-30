@@ -36,7 +36,7 @@ internal sealed partial class UsageToggleForm
             UsageReply reply = await Task.Run(() => ReadUsageReply(CallBackend("usage-check")));
             if (IsDisposed || exiting) return;
             bool current = reply.Ok && !reply.Stale && !reply.Blocked && reply.RemainingPercent.HasValue;
-            usageValue.Text = reply.Credit != null ? reply.Credit.Title : current ? reply.RemainingPercent.Value.ToString("0.#", CultureInfo.InvariantCulture) + "%" : "?";
+            usageValue.Text = reply.Credit != null ? reply.Credit.Title : current ? Math.Floor(reply.RemainingPercent.Value).ToString(CultureInfo.InvariantCulture) + "%" : "?";
             Color forecastColor = reply.Credit != null ? Color.FromArgb(106, 76, 196) : ForecastColor(current ? reply.RemainingPercent : null, reply.Forecast.Status);
             float valueFontSize = reply.Credit != null ? 22F : 34F;
             if (usageValue.Font.Size != valueFontSize)

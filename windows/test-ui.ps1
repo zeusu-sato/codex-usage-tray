@@ -20,6 +20,20 @@ $native = $null
 $second = $null
 $third = $null
 try {
+    $symbols = [Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath($AssemblyPath)).GetType('TraySymbols', $true)
+    $maskMethod = $symbols.GetMethod('AntigravityMask', [Reflection.BindingFlags]'Static,NonPublic')
+    $logoRoot = Join-Path $testRoot 'Antigravity IDE'
+    if ($null -ne $maskMethod.Invoke($null, [object[]]@([string]$logoRoot))) { throw 'Missing Antigravity logo must return null' }
+    $logoPath = Join-Path $logoRoot 'resources\app\resources\win32\code_150x150.png'
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($logoPath))
+    $fixture = New-Object Drawing.Bitmap 4, 4
+    $fixture.SetPixel(1, 2, [Drawing.Color]::FromArgb(128, 0, 80, 180))
+    $fixture.Save($logoPath, [Drawing.Imaging.ImageFormat]::Png)
+    $fixture.Dispose()
+    $mask = $maskMethod.Invoke($null, [object[]]@([string]$logoRoot))
+    if ($null -eq $mask -or $mask.Width -ne 1 -or $mask.Height -ne 1 -or $mask.GetPixel(0, 0).A -ne 128 -or $mask.GetPixel(0, 0).R -ne 255) { throw 'Antigravity alpha mask is incorrect' }
+    $mask.Dispose()
+    Write-Output 'PASS: Antigravity color alpha mask and missing logo.'
     $data = Join-Path $testRoot 'profile with spaces 日本語'
     Write-Fixture $data @{ remaining = 98 }
     $window = [PublicUiTest]::Start([System.IO.Path]::GetFullPath($AssemblyPath), $fixtureBackend, $data, 150)
@@ -35,6 +49,13 @@ try {
         if ($window.Controls['UsageRemaining'].Text -ne "$percent%") { throw "Wrong quota at $percent%" }
         [PublicUiTest]::SaveIcon($window, (Join-Path $testRoot "icon-$percent.png"))
     }
+    Write-Fixture $data @{ remaining = 94.24 }
+    Refresh-Quota $window
+    if ($window.Controls['UsageRemaining'].Text -ne '94%') { throw 'Fractional quota must be floored' }
+    Write-Fixture $data @{ remaining = $null; stale = $true; title = '初期設定が済んでいません'; note = '初期設定の確認が必要です。' }
+    Refresh-Quota $window
+    $setupTip = [PublicUiTest]::Field($window, 'helpTooltip')
+    if ($window.Controls['UsageTitle'].Text -ne '初期設定が済んでいません' -or $setupTip.GetToolTip($window.Controls['UsageTitle']) -ne '初期設定の確認が必要です。' -or $setupTip.GetToolTip($window.Controls['UsageDetail']) -ne '初期設定の確認が必要です。') { throw 'Setup title or quota tooltips missing' }
     Write-Fixture $data @{ remaining = 98; stale = $true }
     Refresh-Quota $window
     if ($window.Controls['UsageTitle'].Text -ne 'Usage 未確認') { throw 'Stale title missing' }

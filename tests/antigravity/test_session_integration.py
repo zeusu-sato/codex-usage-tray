@@ -56,6 +56,25 @@ class RealTerminalTests(unittest.TestCase):
         self.assertIn(b'\x1b', data)
         self.assertIn(b'\x03', data)
 
+    def test_banner(self):
+        for mode in ('banner', 'banner_words'):
+            with self.subTest(mode=mode):
+                result, data = self.run_mode(mode, 4)
+                parse_screen(result, b'x' * 32)
+                self.assertEqual(data.count(b'/usage'), 1)
+                self.assertEqual(data.count(b'\r'), 1)
+                self.assertRegex(data, rb'^\x1b{1,3}/usage\r[\x1b\x03]*$')
+
+    def test_banner_stuck_and_trust(self):
+        result, data = self.run_mode('banner_stuck', 3)
+        self.assertEqual(result, 'timeout')
+        self.assertEqual(data, b'\x1b' * 3)
+        for mode in ('banner_trust', 'banner_inner_trust'):
+            with self.subTest(mode=mode):
+                result, data = self.run_mode(mode, 2)
+                self.assertEqual(result, 'setup_required')
+                self.assertEqual(data, b'')
+
     def test_initial_failures(self):
         for mode, expected in [('login', 'not_logged_in'), ('setup', 'setup_required'), ('trust', 'setup_required'), ('silent', 'timeout'), ('exit', 'process_exit'), ('ignore_keys', 'timeout'), ('child', 'timeout')]:
             with self.subTest(mode=mode):

@@ -16,7 +16,7 @@ $forecast=@{status='comfortable';title='余裕があります';detail='テスト
 [IO.File]::WriteAllText((Join-Path $root 'fixture.json'),(@{remaining=68;configured=(-not $CaptureDemo);forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
 $forecast.status='tight';$forecast.title='ペースに注意'
 [IO.File]::WriteAllText((Join-Path $root 'providers\claude\fixture.json'),(@{remaining=24;configured=(-not $CaptureDemo);forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
-[IO.File]::WriteAllText((Join-Path $root 'providers\antigravity\fixture.json'),(@{remaining=93.4;forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
+[IO.File]::WriteAllText((Join-Path $root 'providers\antigravity\fixture.json'),(@{remaining=94.24;forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
 Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -Path (Join-Path $PSScriptRoot 'tests\DualUiTest.cs'),(Join-Path $PSScriptRoot 'tests\DualUiTest.Capture.cs')
 function Wait-DualIdle($session) {
     $watch=[Diagnostics.Stopwatch]::StartNew()
@@ -32,6 +32,16 @@ try{
  Wait-DualIdle $session
  [DualUiTest]::VerifyInitial($session)
  [DualUiTest]::VerifyUpdateOnOpen($session)
+ $antiPath=Join-Path $root 'providers\antigravity\fixture.json'
+ [IO.File]::WriteAllText($antiPath,(@{remaining=$null;stale=$true;title='初期設定が済んでいません';note='初期設定の確認が必要です。'}|ConvertTo-Json -Depth 5),$encoding)
+ $task=[DualUiTest]::RefreshCredit($session,2)
+ if(-not $task.Wait(12000)){throw 'Antigravity refresh timed out'}
+ $null=$task.GetAwaiter().GetResult()
+ [DualUiTest]::VerifyAntigravitySetup($session)
+ [IO.File]::WriteAllText($antiPath,(@{remaining=94.24;forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
+ $task=[DualUiTest]::RefreshCredit($session,2)
+ if(-not $task.Wait(12000)){throw 'Antigravity refresh timed out'}
+ $null=$task.GetAwaiter().GetResult()
  if(-not $CaptureDemo){
  $task=[DualUiTest]::EnableClaude($session)
  if(-not $task.Wait(12000)){throw 'Toggle operation timed out'}
