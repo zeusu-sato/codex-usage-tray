@@ -41,8 +41,13 @@ def response(cache, now):
     snapshot = cache.get("snapshot")
     validate(snapshot)
     result = quota.reply(cache, now)
-    for key in ("title", "tooltip", "note"):
+    for key in ("title", "note"):
         result[key] = result[key].replace("Codex", "Antigravity")
+    result["tooltip"] = result["tooltip"].replace("Codex ", "Gemini " if snapshot and not result["stale"] else "Antigravity ")
+    if result["forecast"]["window_label"]:
+        label = result["forecast"]["window_label"]
+        result["forecast"]["window_label"] = "Gemini " + label
+        result["tooltip"] = result["tooltip"].replace("(" + label + ")", "(Gemini " + label + ")")
     result["scope"] = SCOPE
     if snapshot:
         lines = []
@@ -53,10 +58,6 @@ def response(cache, now):
                     line += "  ·  リセット " + datetime.fromtimestamp(window["resets_at"], JST).strftime("%m/%d %H:%M JST")
                 lines.append(line)
         result["detail"] = "\n".join(lines)
-        if any(w["resets_at"] is not None and w["resets_at"] <= now.timestamp() for w in snapshot["other_windows"]):
-            result["stale"] = True
-            result["ok"] = False
-            result["remaining_percent"] = None
     if result["stale"]:
         reason = REASONS.get(cache.get("error"), "Antigravity CLI から残量を読み取れませんでした。")
         result["note"] = stale_note(bool(snapshot), reason)
