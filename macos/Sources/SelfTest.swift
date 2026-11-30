@@ -49,20 +49,25 @@ func savePNG(_ image: NSImage, _ destination: URL) throws {
 }
 
 func runSelfTests(output: URL) throws {
-    try require(usageWindowTitle("0.5.1") == "Codex + Claude Usage 0.5.1", "Versioned window title")
-    try require(usageWindowTitle(nil) == "Codex + Claude Usage", "Window title without version")
-    try require(usageWindowTitle("") == "Codex + Claude Usage", "Window title with empty version")
+    try require(usageWindowTitle("0.5.1") == "Codex + Claude + Antigravity Usage 0.5.1", "Versioned window title")
+    try require(usageWindowTitle(nil) == "Codex + Claude + Antigravity Usage", "Window title without version")
+    try require(usageWindowTitle("") == "Codex + Claude + Antigravity Usage", "Window title with empty version")
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     let fixture = FixtureBackend()
     let controller = UsageController(backend: fixture)
     controller.buildWindow()
     controller.installStatusItems()
     defer { controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
-    try require(controller.states.allSatisfy { $0.statusItem?.button != nil }, "Two actual menu-bar status items created")
-    try require(controller.states[0].statusItem !== controller.states[1].statusItem, "Distinct provider status items")
+    try require(controller.states.allSatisfy { $0.statusItem?.button != nil }, "Three actual menu-bar status items created")
+    try require(controller.states[0].statusItem !== controller.states[1].statusItem && controller.states[1].statusItem !== controller.states[2].statusItem && controller.states[0].statusItem !== controller.states[2].statusItem, "Distinct provider status items")
     try require(controller.states.enumerated().allSatisfy { $0.element.statusItem?.button?.tag == $0.offset }, "Provider tray targets")
     controller.refreshAll(usage: true, monitor: true)
     try spinUntil { controller.states.allSatisfy { !$0.busy && !$0.quota.isEmpty } }
+    fixture.lock.lock(); let antiCalls = fixture.calls.filter { $0.hasSuffix(":antigravity") }; fixture.lock.unlock()
+    try require(!antiCalls.isEmpty && antiCalls.allSatisfy { $0 == "usage-check:antigravity" }, "Antigravity only requests usage")
+    controller.selector.selectedSegment = 2; controller.providerChanged(controller.selector)
+    try require(controller.policyRows.allSatisfy { $0.isHidden }, "Antigravity policy controls hidden")
+    controller.selector.selectedSegment = 0; controller.providerChanged(controller.selector)
     try require(controller.remaining.stringValue == "68%" && controller.usageTitle.isHidden, "Codex remaining without duplicate title")
     try require(controller.monitorDetail.stringValue.isEmpty && controller.monitorDetail.isHidden, "Normal monitor text hidden")
     try require(controller.clientButton.toolTip?.contains("監視の基準と一致しています") == true, "Monitor tooltip displayed")
@@ -174,7 +179,7 @@ func runSelfTests(output: URL) throws {
     try require(state.credit == nil && state.remaining == 0, "Missing credit uses usage mode")
     state.quota = savedQuota; controller.render()
     try require(!controller.forecastTitle.isHidden, "Forecast restored after Credit")
-    for id in ["codex", "claude"] { for value in [0.0, 8, 11, 68, 88, 100] {
+    for id in ["codex", "claude", "antigravity"] { for value in [0.0, 8, 11, 68, 88, 100] {
         try savePNG(TrayImage.make(provider: id, remaining: value, status: "comfortable", includeSymbol: false), output.appendingPathComponent("icon-\(id)-\(Int(value)).png"))
     } }
     try savePNG(TrayImage.make(provider: "codex", remaining: nil, status: "unavailable", includeSymbol: false), output.appendingPathComponent("icon-unavailable.png"))
@@ -192,7 +197,7 @@ func runSelfTests(output: URL) throws {
     try require(Backend.shellQuote("a'b $(x)") == "'a'\"'\"'b $(x)'", "Literal shell quoting")
     try runProcessSelfTests()
     controller.window.orderOut(nil)
-    print("PASS: two menu-bar items, provider isolation, modal reservation, stale callback rejection, process timeout/shutdown, instance lock, no routine AI, review quoting")
+    print("PASS: three menu-bar items, provider isolation, modal reservation, stale callback rejection, process timeout/shutdown, instance lock, no routine AI, review quoting")
 }
 
 func runProcessSelfTests() throws {

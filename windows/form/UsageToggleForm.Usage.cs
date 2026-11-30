@@ -81,7 +81,7 @@ internal sealed partial class UsageToggleForm
             helpTooltip.SetToolTip(usageTitle, quotaNote);
             helpTooltip.SetToolTip(usageForecast, "");
             usageChecked.Text = "";
-            usageTooltip = (provider == "claude" ? "Claude Code" : "Codex") + " Usage 未確認";
+            usageTooltip = (provider == "antigravity" ? "Antigravity" : provider == "claude" ? "Claude Code" : "Codex") + " Usage 未確認";
             UpdateUsageIcon(null);
             UpdateTrayTooltip();
             ResizeForText();
@@ -178,6 +178,7 @@ internal sealed partial class UsageToggleForm
         usageForecast.Top = usageDetail.Bottom + (int)(8 * scale);
         usageForecast.Left = usageDetail.Left;
         usageChecked.Top = (String.IsNullOrEmpty(usageForecast.Text) ? usageDetail.Bottom : usageForecast.Bottom) + (int)(8 * scale);
+        if(provider=="antigravity") { AutoScrollMinSize = new Size(0, usageChecked.Bottom - scrollOffset + (int)(20 * scale)); return; }
         mitigationHeading.Top = usageChecked.Bottom + (int)(22 * scale);
         summary.Top = mitigationHeading.Bottom + (int)(6 * scale);
         toggle.Top = summary.Top;

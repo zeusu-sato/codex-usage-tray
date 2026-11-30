@@ -13,6 +13,7 @@ enum TrayImage {
         return NSColor(srgbRed: 0.37, green: 0.42, blue: 0.45, alpha: 1)
     }
     static func symbol(_ provider: String) -> NSImage? {
+        if provider == "antigravity" { return nil }
         if attempted.contains(provider) { return masks[provider] }
         attempted.insert(provider)
         let home = FileManager.default.homeDirectoryForCurrentUser

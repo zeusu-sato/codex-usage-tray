@@ -42,7 +42,7 @@ public static partial class DualUiTest {
                 host.DrawToBitmap(bitmap, new Rectangle(0, 0, bitmap.Width, bitmap.Height));
                 bitmap.Save(Path.Combine(folder, "provider-" + index + ".png"));
             }
-            string provider = index == 0 ? "codex" : "claude";
+            string provider = index == 0 ? "codex" : index == 1 ? "claude" : "antigravity";
             SaveIcon((Icon)Field(Views(host)[index], "usageIcon"), Path.Combine(folder, provider + "-icon"), Views(host)[index].Controls["UsageRemaining"].ForeColor.ToArgb() == Color.FromArgb(106,76,196).ToArgb());
             return null;
         });

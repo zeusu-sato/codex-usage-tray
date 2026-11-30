@@ -92,7 +92,7 @@ internal sealed partial class UsageToggleForm
         StringBuilder commandLine = new StringBuilder();
         if (script) commandLine.Append("-X utf8 ").Append(QuoteArgument(backend)).Append(' ');
         commandLine.Append("--data-dir ").Append(QuoteArgument(dataDirectory));
-        if(provider=="claude")commandLine.Append(" --provider claude");
+        if(provider!="codex")commandLine.Append(" --provider " + provider);
         foreach (string argument in arguments) commandLine.Append(' ').Append(QuoteArgument(argument));
         start.Arguments = commandLine.ToString();
         start.WorkingDirectory = Path.GetDirectoryName(backend);

@@ -17,6 +17,7 @@ internal static class TraySymbols
 
     static Bitmap Symbol(string provider)
     {
+        if(provider=="antigravity")return null;
         if(symbols.ContainsKey(provider))return symbols[provider];
         Bitmap result=null;
         string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

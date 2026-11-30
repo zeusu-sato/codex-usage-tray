@@ -17,7 +17,7 @@ final class ProviderState {
     var feedback = ""
     var statusItem: NSStatusItem?
     init(_ id: String) { self.id = id }
-    var name: String { id == "claude" ? "Claude Code" : "Codex" }
+    var name: String { id == "antigravity" ? "Antigravity" : id == "claude" ? "Claude Code" : "Codex" }
     var credit: Reply? {
         guard let credit = quota["credit"] as? Reply,
               ["codex_credits", "claude_extra_usage"].contains(credit.text("kind")),
@@ -38,7 +38,8 @@ final class ProviderState {
 
 final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let backend: BackendCalling
-    let states = [ProviderState("codex"), ProviderState("claude")]
+    let states = [ProviderState("codex"), ProviderState("claude"), ProviderState("antigravity")]
+    var policyRows: [NSView] = []
     var selected = 0
     var window: NSWindow!
     var timers: [Timer] = []
@@ -46,7 +47,7 @@ final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var promptVisible = false
     var initialized = false
     var showRequested = false
-    let selector = NSSegmentedControl(labels: ["Codex", "Claude"], trackingMode: .selectOne, target: nil, action: nil)
+    let selector = NSSegmentedControl(labels: ["Codex / GPT", "Claude Code", "Antigravity"], trackingMode: .selectOne, target: nil, action: nil)
     let remaining = NSTextField(labelWithString: "?")
     let usageTitle = NSTextField(wrappingLabelWithString: "残量を確認しています")
     let quotaDetail = NSTextField(wrappingLabelWithString: "")

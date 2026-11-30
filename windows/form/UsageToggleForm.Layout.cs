@@ -19,8 +19,9 @@ internal sealed partial class UsageToggleForm
 {
     public UsageToggleForm(string pythonPath, string backendPath, string stateDirectory, bool startInTray, EventWaitHandle showWindow, string selectedProvider)
     {
-        if(selectedProvider!="codex"&&selectedProvider!="claude")throw new ArgumentException("Unknown provider");
+        if(selectedProvider!="codex"&&selectedProvider!="claude"&&selectedProvider!="antigravity")throw new ArgumentException("Unknown provider");
         provider=selectedProvider;
+        if(provider=="antigravity")usageTooltip="Antigravity Usage: 残量を確認しています";
         if(provider=="claude")usageTooltip="Claude Code Usage: 残量を確認しています";
         python = pythonPath;
         backend = backendPath;
@@ -52,6 +53,7 @@ internal sealed partial class UsageToggleForm
         header.Name = "Heading";
         header.Text = "Codex Usage";
         if(provider=="claude")header.Text="Claude Usage";
+        if(provider=="antigravity")header.Text="Antigravity Usage";
         header.Font = new Font(Font.FontFamily, 18F, FontStyle.Bold);
         header.Location = new Point(24, 22);
         header.Size = new Size(408, 38);
@@ -60,6 +62,7 @@ internal sealed partial class UsageToggleForm
         usageValue.Name = "UsageRemaining";
         usageValue.AccessibleName = "Codexの残り使用枠";
         if(provider=="claude")usageValue.AccessibleName="Claude Codeの残り使用枠";
+        if(provider=="antigravity")usageValue.AccessibleName="Antigravityの残り使用枠";
         usageValue.Text = "?";
         usageValue.Font = new Font(Font.FontFamily, 34F, FontStyle.Bold);
         usageValue.Location = new Point(20, 65);
@@ -204,14 +207,14 @@ internal sealed partial class UsageToggleForm
         reviewMenu = new ToolStripMenuItem("AIレビュー…");
         reviewMenu.Enabled = false;
         reviewMenu.Click += async delegate { await CheckReviewAsync(true); };
-        trayMenu.Items.Add(reviewMenu);
+        if(provider!="antigravity")trayMenu.Items.Add(reviewMenu);
         reportMenu = new ToolStripMenuItem("AIレビューの結果");
         reportMenu.Click += async delegate { await OpenLatestReviewAsync(); };
-        trayMenu.Items.Add(reportMenu);
+        if(provider!="antigravity")trayMenu.Items.Add(reportMenu);
         clientMenu = new ToolStripMenuItem("Codexを選ぶ…");
         if(provider=="claude")clientMenu.Text="Claude Codeを選ぶ…";
         clientMenu.Click += async delegate { await ChooseClientAsync(true); };
-        trayMenu.Items.Add(clientMenu);
+        if(provider!="antigravity")trayMenu.Items.Add(clientMenu);
         startupMenu = new ToolStripMenuItem("Windowsログイン時に起動");
         startupMenu.CheckOnClick = false;
         startupMenu.Click += delegate { ToggleStartup(); };
@@ -246,6 +249,10 @@ internal sealed partial class UsageToggleForm
 
         Controls.AddRange(new Control[] { header, usageValue, refreshUsage, usageTitle, usageDetail, usageForecast,
             usageChecked, mitigationHeading, summary, toggle, detail, expiry, reviewButton, reportButton, reviewFeedback, monitorStatus });
+        if(provider=="antigravity") {
+            foreach(Control control in new Control[] { mitigationHeading, summary, toggle, detail, expiry, reviewButton, reportButton, reviewFeedback, monitorStatus }) control.Visible=false;
+            refreshUsage.AccessibleName="使用枠を今すぐ確認";
+        }
         Activated += delegate { RefreshPolicy(); };
         FormClosing += delegate(object sender, FormClosingEventArgs args)
         {

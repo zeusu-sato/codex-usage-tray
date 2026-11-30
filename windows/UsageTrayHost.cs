@@ -7,8 +7,8 @@ using System.Windows.Forms;
 internal sealed class UsageTrayHost : Form
 {
     readonly TabControl tabs = new TabControl();
-    readonly UsageToggleForm[] views = new UsageToggleForm[2];
-    readonly EventWaitHandle[] childEvents = new EventWaitHandle[2];
+    readonly UsageToggleForm[] views = new UsageToggleForm[3];
+    readonly EventWaitHandle[] childEvents = new EventWaitHandle[3];
     readonly EventWaitHandle wake;
     RegisteredWaitHandle wakeWait;
     bool showRequested;
@@ -36,7 +36,7 @@ internal sealed class UsageTrayHost : Form
         var version = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
             System.Reflection.Assembly.GetExecutingAssembly(), typeof(System.Reflection.AssemblyInformationalVersionAttribute));
         currentVersion=version==null?null:version.InformationalVersion;
-        Text = "Codex + Claude Usage" + (version != null && !String.IsNullOrEmpty(version.InformationalVersion) ? " " + version.InformationalVersion : "");
+        Text = "Codex + Claude + Antigravity Usage" + (version != null && !String.IsNullOrEmpty(version.InformationalVersion) ? " " + version.InformationalVersion : "");
         Name = "UsageTrayHost";
         Font = new Font("Yu Gothic UI", 10.5F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -55,8 +55,8 @@ internal sealed class UsageTrayHost : Form
         for (int i=0;i<views.Length;i++)
         {
             int index=i;
-            string provider=i==0?"codex":"claude";
-            var page = new TabPage(i==0?"Codex / GPT":"Claude Code");
+            string provider=i==0?"codex":i==1?"claude":"antigravity";
+            var page = new TabPage(i==0?"Codex / GPT":i==1?"Claude Code":"Antigravity");
             page.BackColor = Color.FromArgb(247,249,250);
             tabs.TabPages.Add(page);
             childEvents[i] = new EventWaitHandle(false,EventResetMode.AutoReset);
