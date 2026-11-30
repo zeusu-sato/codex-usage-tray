@@ -64,6 +64,9 @@ class PosixPtyProcess:
             if process is not None:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
+                except PermissionError:
+                    if process.poll() is None:
+                        process.kill()
                 except ProcessLookupError:
                     pass
                 process.wait()
