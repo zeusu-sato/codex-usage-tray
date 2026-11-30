@@ -14,7 +14,7 @@ AIレビューの確認が表示されたら「いいえ」を選びます。使
 
 | 確認 | 操作と期待する状態 |
 | --- | --- |
-| ☐ 3つのアイコン | 画面上部のメニューバーにCodex・Claude・Antigravityの3個が表示される。公式拡張の画像が見つからなければ、数字や`?`だけでも正常。Antigravityは画像なしで正常。 |
+| ☐ 3つのアイコン | 画面上部のメニューバーにCodex・Claude・Antigravityの3個が表示される。公式拡張の画像が見つからなければ、数字や`?`だけでも正常。AntigravityはAntigravity IDEが無ければ画像なしで正常。 |
 | ☐ 数字と詳細 | 各アイコンをクリックすると、共通画面の対応するサービスが開く。「更新」後、取得できた側の残量が数字で表示され、詳細の残量・次のリセット時刻と整合する。履歴が少ない間は予測が未確定でも正常。リセット時刻の表示は日本時間（JST）。 |
 | ☐ Claudeの対応範囲 | **2.1.263以降の安定版**で取得を試し、上限の版は固定しない。更新後も互換性のある応答なら数字が出る。未導入・未ログイン・非互換などでは`?`と説明を確認し、旧版を無理に導入しない。対象は全体の5時間・週間枠のみ。263・266の静的確認は、将来版やMac実アカウントでの動作保証ではない。 |
 | ☐ Credit表示（該当時のみ） | Usageを使い切ってCreditで使い続けている場合だけ確認する。数字が紫になり、CodexはCredit残高、Claudeは追加利用の今月の上限までの残りを最大3文字で表示し、共通画面の詳細に正確な金額が出る。Claudeの金額は残高ではない。該当しなければ確認不要。 |
@@ -29,8 +29,10 @@ agyを導入・ログインしている場合だけ確認します。Antigravity
 
 | 確認 | 操作と期待する状態 |
 | --- | --- |
-| ☐ 信頼の確認時の表示 | 初めての取得で`agy-workspace`フォルダーがまだ信頼されていない場合、Antigravityタブに「agy の初期設定が済んでいません。」と表示される。Terminalで`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`へ移動してagyを一度起動し、フォルダーを信頼してから終了する。その後の「更新」で数字が出る。既に信頼済みなら確認不要。 |
-| ☐ 数字と`/usage`の一致 | Terminalでagyを起動して`/usage`を表示し、Antigravityタブの一覧の4行と比べる。Gemini Weekly・Gemini 5時間枠・Claude/GPT Weekly・Claude/GPT 5時間枠の残量が一致し、大きな数字がGeminiの2枠の小さいほうになる。リセット時刻は1分程度のずれなら正常。 |
+| ☐ 信頼の確認時の表示 | 初めての取得で`agy-workspace`フォルダーがまだ信頼されていない場合、Antigravityタブの見出しに「初期設定が済んでいません」と表示され、見出しにポインターを重ねると対処が表示される。Terminalで`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`へ移動してagyを一度起動し、フォルダーを信頼してから終了する。その後の「更新」で数字が出る。既に信頼済みなら確認不要。 |
+| ☐ 数字と`/usage`の一致 | Terminalでagyを起動して`/usage`を表示し、Antigravityタブの一覧の4行と比べる。Gemini Weekly・Gemini 5時間枠・Claude/GPT Weekly・Claude/GPT 5時間枠の残量が小数を切り捨てた整数で一致し、大きな数字がGeminiの2枠の小さいほうになる。リセット時刻は1分程度のずれなら正常。 |
+| ☐ お知らせの処理 | agyの起動直後に「esc to dismiss」と書かれたお知らせが出る状態でも、「更新」で数字が出る。 |
+| ☐ ロゴ | `/Applications`か`~/Applications`にAntigravity IDEがある場合、Antigravityのアイコンの背景にA字型のロゴが薄く表示される。無ければ数字とゲージだけで正常。 |
 | ☐ ウィンドウが出ない | 「更新」を押しても、TerminalなどのウィンドウやDockのアイコンが新しく出ない。 |
 | ☐ Usageが減らない | 取得の前後にTerminalのagyで`/usage`を表示し、ほかに使っていなければ残量が変わらない。 |
 | ☐ agyが残らない | 「更新」の1分後に「アクティビティモニタ」で`agy`を検索し、アプリが起動したagyが残っていない。自分でTerminalから起動したagyは対象外。 |

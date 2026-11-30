@@ -32,11 +32,12 @@ Claudeの監視には既存のClaude Codeとログインが必要で、AIレビ�
 
 **v0.6.0でGoogle Antigravityの残量表示を追加しました。** 3つ目のトレイアイコンと **Antigravity** タブに表示します。
 
-- 大きな数字とアイコンは、Geminiの週間枠と5時間枠のうち少ないほうです。一覧にはGemini Weekly、Gemini 5時間枠、Claude/GPT Weekly、Claude/GPT 5時間枠の4行を表示します。取得間隔は、ほかの製品と同じ5分です。
+- 大きな数字とアイコンは、Geminiの週間枠と5時間枠のうち少ないほうです。一覧にはGemini Weekly、Gemini 5時間枠、Claude/GPT Weekly、Claude/GPT 5時間枠の4行を表示します。残量は小数を切り捨てた整数で表示します。取得間隔は、ほかの製品と同じ5分です。
+- Antigravity IDEがインストールされている場合、そのロゴをアイコンの背景に使います。ロゴの画像は同梱せず、インストール済みのAntigravity IDEから読み込みます。
 - 公式のAntigravity CLI `agy` のインストールとログインが必要です。Windowsでは、PowerShellで`irm https://antigravity.google/cli/install.ps1 | iex`を実行して入手できます。
 - agyには残量を返す公開の仕組みがなく、`agy acp`でも利用枠を取得できません。そのため、見えない疑似端末でagyを起動し、`/usage`と入力して表示された画面の文字を読み取ります。疑似端末はWindowsではConPTY、Macではptyです。読み終えたらEscとCtrl+Cで終了します。**CLIの画面を読む非公式な方法のため、agyの更新で画面が変わると読めなくなることがあります。** そのときは未確認と表示し、推測した値は出しません。
-- agyへ送るキーは`/usage`・Enter・Esc・Ctrl+Cと、端末として必要な応答だけです。Enterは、`/usage`がコマンド候補として認識されたときだけ押します。プロンプトは送らず、Usageを消費しません。ログイン画面、初回設定、フォルダーの信頼の確認が表示されたときは、何も入力せずに失敗として扱います。30秒で終わらない場合は強制終了します。
-- agyは`%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`で起動します。Macでは`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`です。フォルダーの信頼の確認が出ると「agy の初期設定が済んでいません」と表示します。このフォルダーでagyを一度起動し、フォルダーを信頼してください。
+- agyへ送るキーは`/usage`・Enter・Esc・Ctrl+Cと、端末として必要な応答だけです。Enterは、`/usage`がコマンド候補として認識されたときだけ押します。プロンプトは送らず、Usageを消費しません。起動直後に「esc to dismiss」と書かれたお知らせが出たときは、Escで閉じてから続けます。Escは最大3回です。ログイン画面、初回設定、フォルダーの信頼の確認が表示されたときは、何も入力せずに失敗として扱います。30秒で終わらない場合は強制終了します。
+- agyは`%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`で起動します。Macでは`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`です。フォルダーの信頼の確認が出ると、見出しに「初期設定が済んでいません」と表示します。このフォルダーでagyを一度起動し、フォルダーを信頼してください。
 - 画面のメールアドレスは、ローカルのsaltを使ったHMAC-SHA256の識別値にしてから捨てます。画面の文字は保存もログ出力もしません。agyの認証情報や設定ファイルは読みません。アプリ自身の外部通信は増えていません。agy自身の通信と記録はagyの設定に従います。
 - リセット時刻は、agyが表示する残り時間から換算した目安です。1分程度ずれることがあります。
 - AntigravityタブにはAIレビュー、追加対策、バージョン監視はありません。
