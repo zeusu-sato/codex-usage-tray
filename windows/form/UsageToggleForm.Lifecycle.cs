@@ -19,7 +19,7 @@ internal sealed partial class UsageToggleForm
 {
     internal async void RefreshPolicy()
     {
-        if (initialized && !busy && !exiting && !Disposing) await RunCommandAsync("ui-status");
+        if (provider != "antigravity" && initialized && !busy && !exiting && !Disposing) await RunCommandAsync("ui-status");
     }
 
     public void Prepare()
@@ -34,9 +34,10 @@ internal sealed partial class UsageToggleForm
         BeginInvoke(new Action(async delegate
         {
             initialized = true;
-            monitorTimer.Start();
+            if(provider!="antigravity") monitorTimer.Start();
             usageTimer.Start();
-            await Task.WhenAll(RunCommandAsync("ui-status"), CheckMonitorAsync(), CheckUsageAsync());
+            if(provider=="antigravity") await CheckUsageAsync();
+            else await Task.WhenAll(RunCommandAsync("ui-status"), CheckMonitorAsync(), CheckUsageAsync());
         }));
     }
 
@@ -232,7 +233,8 @@ internal sealed partial class UsageToggleForm
 
     private async Task RefreshAllAsync()
     {
-        await Task.WhenAll(CheckMonitorAsync(), CheckUsageAsync());
+        if(provider=="antigravity") await CheckUsageAsync();
+        else await Task.WhenAll(CheckMonitorAsync(), CheckUsageAsync());
     }
 
 }

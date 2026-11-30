@@ -50,7 +50,7 @@ def npm_codex_binary(launcher, arch):
 def descriptor(binary, client_id, label, extension_version="standalone", provider="codex", *, platform_name=None, machine=None):
     platform_name = sys.platform if platform_name is None else platform_name
     launcher = Path(binary)
-    expected = provider + (".exe" if platform_name == "win32" else "")
+    expected = ("agy" if provider == "antigravity" else provider) + (".exe" if platform_name == "win32" else "")
     if launcher.name.casefold() != expected:
         raise ClientError("Unexpected executable name")
     binary = launcher.resolve(strict=True)
@@ -70,7 +70,26 @@ def descriptor(binary, client_id, label, extension_version="standalone", provide
 
 def discover(home=None, which=shutil.which, provider="codex", *, platform_name=None, machine=None, path=None):
     platform_name = sys.platform if platform_name is None else platform_name
-    if platform_name not in ("win32", "darwin", "linux") or provider not in ("codex", "claude"):
+    if platform_name not in ("win32", "darwin", "linux") or provider not in ("codex", "claude", "antigravity"):
+        return []
+    if provider == "antigravity":
+        if platform_name == "linux":
+            return []
+        home = Path(home or Path.home())
+        name = "agy.exe" if platform_name == "win32" else "agy"
+        binary = which(name)
+        candidates = []
+        if platform_name == "win32" and os.environ.get("LOCALAPPDATA"):
+            candidates.append(Path(os.environ["LOCALAPPDATA"]) / "agy" / "bin" / name)
+        if binary:
+            candidates.append(Path(binary))
+        if platform_name == "darwin":
+            candidates.extend(directory / name for directory in default_cli_directories(home))
+        for candidate in candidates:
+            try:
+                return [descriptor(candidate, "cli-path", "Antigravity CLI", provider=provider, platform_name=platform_name)]
+            except (OSError, ValueError, TypeError):
+                continue
         return []
     home = Path(home or Path.home())
     arch = native_arch(machine)
@@ -157,17 +176,18 @@ def settings(folder):
 
 def provider_for(folder):
     value = settings(folder).get("provider", "codex")
-    if value not in ("codex", "claude"):
+    if value not in ("codex", "claude", "antigravity"):
         raise ClientError("Unsupported provider")
     return value
 
 
 def clients_for(folder):
-    return discover(provider="claude") if provider_for(folder) == "claude" else discover()
+    provider = provider_for(folder)
+    return discover() if provider == "codex" else discover(provider=provider)
 
 
 def display_name(folder):
-    return "Claude Code" if provider_for(folder) == "claude" else "Codex"
+    return {"claude": "Claude Code", "antigravity": "Antigravity"}.get(provider_for(folder), "Codex")
 
 
 def default_client(clients):
@@ -201,6 +221,8 @@ def choose_client(folder):
     default = default_client(clients)
     if default is not None:
         return default
+    if not clients and provider_for(folder) == "antigravity":
+        raise ClientError("Antigravity CLI が見つかりません。agy をインストールしてログインしてください。")
     if not clients:
         raise ClientError("Codexが見つかりません。VS Code版またはCLI版をインストールしてログインしてください。")
     if selected:
@@ -253,7 +275,7 @@ def current_identity(folder):
                 process.kill()
             process.wait(timeout=1)
             process.stdout.close()
-        matched = re.fullmatch(r"(\d+\.\d+\.\d+) \(Claude Code\)\s*" if provider_for(folder) == "claude" else r"codex-cli (\S+)\s*", output)
+        matched = re.fullmatch({"claude": r"(\d+\.\d+\.\d+) \(Claude Code\)\s*", "antigravity": r"(\d+\.\d+\.\d+)\s*"}.get(provider_for(folder), r"codex-cli (\S+)\s*"), output)
         if process.returncode or not matched:
             raise ClientError("Codexのバージョンを確認できません。")
         version = matched.group(1)

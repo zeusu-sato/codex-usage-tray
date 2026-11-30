@@ -23,14 +23,16 @@ def execute(args, now):
     folder = Path(args.data_dir).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     provider = getattr(args, "provider", "codex")
-    if provider == "claude":
-        folder = folder / "providers" / "claude"
+    if provider in ("claude", "antigravity"):
+        folder = folder / "providers" / provider
         with locked(folder, "settings-write"):
             data = read_json(folder / "settings.json", {"schema_version": 1})
-            if data.get("provider") != "claude":
-                data["provider"] = "claude"
+            if data.get("provider") != provider:
+                data["provider"] = provider
                 write_json(folder / "settings.json", data)
     command = args.command
+    if provider == "antigravity" and command != "usage-check":
+        return {"active": False, "reason": "unsupported"} if command == "status" else {"ok": False, "title": "対象外", "detail": "Antigravity では利用できません。"}
     if command == "status":
         return policy_manager.runtime_status(folder)
     if command.startswith("ui-"):
@@ -40,6 +42,9 @@ def execute(args, now):
     if command.startswith("monitor-"):
         return version_monitor.monitor_command(folder, command, now, args.signature)
     if command == "usage-check":
+        if provider == "antigravity":
+            from antigravity_quota import quota_command
+            return quota_command(folder, now)
         if provider == "claude":
             from claude_quota import quota_command
             return quota_command(folder, now)
@@ -62,13 +67,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--data-dir", default=str(default_data_dir()))
-    parser.add_argument("--provider", choices=("codex", "claude"), default="codex")
+    parser.add_argument("--provider", choices=("codex", "claude", "antigravity"), default="codex")
     parser.add_argument("--signature")
     parser.add_argument("--decision", choices=("yes", "no"))
     parser.add_argument("--client-id")
     parser.add_argument("--request")
     args = parser.parse_args(argv)
     now = datetime.now(timezone.utc)
+    if args.command == "review-run" and args.provider == "antigravity":
+        print(json.dumps({"ok": False, "title": "対象外", "detail": "Antigravity では利用できません。"}, ensure_ascii=False))
+        return
     if args.command == "review-run":
         try:
             if not args.request:
@@ -89,6 +97,8 @@ def main(argv=None):
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError,
             StopIteration, subprocess.SubprocessError, quota_monitor.QuotaError) as error:
         detail = str(error) if isinstance(error, client_registry.ClientError) else "状態を確認できません。Codexのインストール・ログインと保存先をご確認ください。"
+        if args.provider == "antigravity" and not isinstance(error, client_registry.ClientError):
+            detail = "状態を確認できません。Antigravity CLI のインストール・ログインと保存先をご確認ください。"
         if args.command == "status":
             result = {"active": False, "reason": "unavailable"}
         elif args.command.startswith("monitor-"):

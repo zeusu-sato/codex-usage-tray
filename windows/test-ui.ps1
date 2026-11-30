@@ -169,7 +169,7 @@ try {
     Write-Fixture $nativeData @{ remaining = $null }
     $nativeExe = Join-Path $install 'CodexUsageTray.exe'
     $native = Start-Process -FilePath $nativeExe -ArgumentList ('--tray --data-dir "' + $nativeData + '"') -WindowStyle Hidden -PassThru
-    $expectedTitle = 'Codex + Claude Usage' + $(if ($Version) { ' ' + $Version })
+    $expectedTitle = 'Codex + Claude + Antigravity Usage' + $(if ($Version) { ' ' + $Version })
     $watch = [Diagnostics.Stopwatch]::StartNew()
     do { Start-Sleep -Milliseconds 50; $handle = [PublicUiTest]::Window($native.Id, $expectedTitle) } while ($handle -eq [IntPtr]::Zero -and $watch.ElapsedMilliseconds -lt 10000)
     if ($handle -eq [IntPtr]::Zero -or [PublicUiTest]::IsWindowVisible($handle)) { throw '--tray did not start hidden' }

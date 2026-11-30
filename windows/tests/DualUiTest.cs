@@ -85,7 +85,18 @@ public static partial class DualUiTest {
     public static void VerifyInitial(DualUiSession session) {
         Invoke(session, delegate {
             Form[] views = Views(session.Host);
-            Require(Tabs(session.Host).TabPages.Count == 2, "Provider tabs missing");
+            Require(Tabs(session.Host).TabPages.Count == 3, "Provider tabs missing");
+            Require(session.Host.Text.StartsWith("Codex + Claude + Antigravity Usage"), "Window title mismatch");
+            Require(Tabs(session.Host).TabPages[2].Text == "Antigravity", "Antigravity tab missing");
+            Require(views[2].Controls["Heading"].Text == "Antigravity Usage", "Antigravity heading mismatch");
+            Require(views[2].Controls["UsageRemaining"].Text == "93.4%", "Antigravity amount mismatch");
+            Require(views[2].Controls["UsageRemaining"].AccessibleName == "Antigravity\u306e\u6b8b\u308a\u4f7f\u7528\u67a0", "Antigravity accessibility mismatch");
+            Require(!Object.ReferenceEquals(Field(views[0], "trayIcon"), Field(views[1], "trayIcon")) && !Object.ReferenceEquals(Field(views[1], "trayIcon"), Field(views[2], "trayIcon")), "Tray icons not distinct");
+            foreach (string name in new string[] { "MitigationHeading", "StatusTitle", "UsageToggle", "StatusDetail", "ExpiryLabel", "ReviewWithAi", "OpenReviewReport", "ReviewStatus", "MonitorStatus" })
+                Require(!views[2].Controls[name].Visible, "Antigravity control visible: " + name);
+            var menu = (ContextMenuStrip)Field(views[2], "trayMenu");
+            Require(menu.Items.Count == 5, "Antigravity tray menu mismatch");
+
             Require(views[0].Controls["Heading"].Text == "Codex Usage" && views[1].Controls["Heading"].Text == "Claude Usage", "Provider heading mismatch");
             Require(views[0].Controls["UsageRemaining"].Text == "68%" && views[1].Controls["UsageRemaining"].Text == "24%", "Provider amounts crossed or did not load");
             Require(views[0].Controls["UsageRemaining"].ForeColor.ToArgb() == Color.FromArgb(28,111,85).ToArgb(), "Codex forecast color mismatch");

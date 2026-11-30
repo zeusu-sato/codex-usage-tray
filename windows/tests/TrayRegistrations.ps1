@@ -14,7 +14,7 @@ function Remove-TestTrayRegistrations([string[]] $ExecutablePath = @()) {
         if (-not $path) { continue }
         $fixture = $fixtures | Where-Object { [string]::Equals($_, $path, [System.StringComparison]::OrdinalIgnoreCase) }
         $hosted = [System.IO.Path]::GetFileName($path) -ieq $hostName -and
-            [string]$values.InitialTooltip -match '^(Codex|Claude Code) Usage: '
+            [string]$values.InitialTooltip -match '^(Codex|Claude Code|Antigravity) Usage: '
         if ($fixture -or $hosted) {
             Remove-Item -LiteralPath $entry.PSPath -Recurse
             $removed += $entry.PSChildName
