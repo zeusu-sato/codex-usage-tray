@@ -261,9 +261,9 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
             prompt = [i for i, line in enumerate(last) if re.fullmatch(r"\s*>\s*/usage\s*", line)]
             # Only the first candidate is safe: Enter selects it even when other
             # commands are listed. Ignore the input row itself.
-            candidates = [m.group(1).lower() for i, line in enumerate(last) if i not in prompt
+            candidates = [m.group(1).lower() for i, line in enumerate(last) if len(prompt) == 1 and i > prompt[0]
                           for m in [re.match(r"\s*(?:[>›❯▸●]\s*|(?=/)|(?=usage(?:\s|$))|(?=[a-z][\w-]*\s{2,}))(/?[a-z][a-z0-9_-]*)(?:\s+.*|\s*)$", line, re.I)] if m]
-            if prompt and candidates and candidates[0].lstrip("/") == "usage" and time.monotonic() - changed >= 0.2:
+            if len(prompt) == 1 and candidates and candidates[0].lstrip("/") == "usage" and time.monotonic() - changed >= 0.2:
                 break
         else:
             raise QuotaError("usage_screen_missing")
