@@ -236,13 +236,20 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
         while time.monotonic() < deadline:
             read_until(deadline)
             text = "\n".join(last).lower()
-            if re.search(r"\b(sign\s*in|log\s*in|login|authenticate|authentication)\b|https?://\S*(?:auth|login|signin)", text):
+            ready = (any(re.fullmatch(r"\s*>\s*", line) for line in last)
+                     and any(" · " in line for line in last))
+            # A login instruction in the header remains authoritative even on a
+            # screen resembling the prompt; ordinary status hints do not.
+            header = "\n".join(last[:next((i for i, line in enumerate(last) if re.fullmatch(r"\s*>\s*", line)), len(last))]).lower()
+            login = r"\b(sign\s*in|log\s*in|login|authenticate|authentication)\b|https?://\S*(?:auth|login|signin)"
+            if re.search(login, header if ready else text):
                 raise QuotaError("not_logged_in")
-            if re.search(r"\b(theme|color scheme|colour scheme|alt.screen|inline|trust)\b", text):
+            choices = sum(bool(re.match(r"\s*[>›❯▸●] +\S", line)) for line in last)
+            # Setup needs a question or visible choices, not a hint such as /theme.
+            if (re.search(r"\bdo you trust\b|\(\s*y\s*/\s*n\s*\)|\byes\s*/\s*no\b", text)
+                    or (choices >= 2 and re.search(r"\b(theme|color|colour|inline|trust|setup)\b", text))):
                 raise QuotaError("setup_required")
-            if (any(re.fullmatch(r"\s*>\s*", line) for line in last)
-                    and any(" · " in line for line in last)
-                    and time.monotonic() - changed >= 0.5):
+            if ready and time.monotonic() - changed >= 0.5:
                 break
         else:
             raise QuotaError("timeout")
@@ -251,7 +258,12 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
         echo_deadline = min(deadline, time.monotonic() + 3)
         while time.monotonic() < echo_deadline:
             read_until(echo_deadline)
-            if any(re.fullmatch(r"\s*>\s*/usage\s*", line) for line in last):
+            prompt = [i for i, line in enumerate(last) if re.fullmatch(r"\s*>\s*/usage\s*", line)]
+            # Only the first candidate is safe: Enter selects it even when other
+            # commands are listed. Ignore the input row itself.
+            candidates = [m.group(1).lower() for i, line in enumerate(last) if i not in prompt
+                          for m in [re.match(r"\s*(?:[>›❯▸●]\s*|(?=/)|(?=usage(?:\s|$))|(?=[a-z][\w-]*\s{2,}))(/?[a-z][a-z0-9_-]*)(?:\s+.*|\s*)$", line, re.I)] if m]
+            if prompt and candidates and candidates[0].lstrip("/") == "usage" and time.monotonic() - changed >= 0.2:
                 break
         else:
             raise QuotaError("usage_screen_missing")

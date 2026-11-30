@@ -27,6 +27,21 @@ class ScreenTests(unittest.TestCase):
         s.feed(b"\x1b[2;3H\x1b[6n")
         self.assertEqual(responses, [b"\x1b[2;3R"])
 
+    def test_delayed_wrap_and_utf8_chunks(self):
+        s = _Screen(4, 3)
+        s.feed(b"abcd")
+        self.assertEqual(s.lines()[:2], ["abcd", ""])
+        for byte in "漢".encode("utf-8"):
+            s.feed(bytes([byte]))
+        self.assertEqual(s.lines()[:2], ["abcd", "漢"])
+
+    def test_scroll_region_and_restore_cursor(self):
+        s = _Screen(8, 4)
+        s.feed(b"top\x1b[2;3r\x1b[2;1Hone\r\ntwo\r\nnew")
+        self.assertEqual(s.lines()[:3], ["top", "two", "new"])
+        s.feed(b"\x1b[?1049hother\x1b[?1049l!")
+        self.assertEqual(s.lines()[:3], ["top", "two", "new!"])
+
 class SessionTests(unittest.TestCase):
     def run_session(self, mode, timeout=1.3):
         import tempfile
@@ -39,11 +54,11 @@ class SessionTests(unittest.TestCase):
             def __init__(self):
                 self.writes = []
                 self.terminated = self.closed = False
-                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme", "trust": b"Trust this workspace", "silent": b"", "exit": b""}[mode]
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b""}[mode]
             def write(self, data):
                 self.writes.append(data)
                 if data == b"/usage":
-                    self.pending = b"\x1b[1;1H\x1b[2K> /usage"
+                    self.pending = b"\x1b[1;1H\x1b[2K> /usage\r\n/usage  Show models & quota"
                 if data == b"\r":
                     self.pending = b"\x1b[3;1HModels & Quota\r\nGEMINI MODELS\r\nFive Hour Limit Remaining"
             def read(self, timeout):
