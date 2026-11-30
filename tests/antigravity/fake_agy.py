@@ -35,8 +35,9 @@ elif mode == 'setup':
     out('Choose theme\r\n> Dark\r\n> Light')
 elif mode == 'trust':
     out('Do you trust this folder? Yes/No')
-elif mode in ('banner', 'banner_stuck', 'banner_trust'):
-    out('Antigravity CLI 1.5.20\r\nuser@example.com (Google AI Pro)\r\n ┃ Gemini 4 Carbon now available!\r\n ┃ esc to dismiss\r\n> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)\r\n? for shortcuts' + ('\r\nDo you trust this folder? Yes/No' if mode == 'banner_trust' else ''))
+elif mode in ('banner', 'banner_stuck', 'banner_trust', 'banner_words', 'banner_inner_trust'):
+    extra = {'banner_words': ' ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n', 'banner_inner_trust': ' ┃ Do you trust this folder? (y/n)\r\n'}.get(mode, '')
+    out('Antigravity CLI 1.5.20\r\nuser@example.com (Google AI Pro)\r\n ┃ Gemini 4 Carbon now available!\r\n' + extra + ' ┃ esc to dismiss\r\n> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)\r\n? for shortcuts' + ('\r\nDo you trust this folder? Yes/No' if mode == 'banner_trust' else ''))
 elif mode not in ('silent', 'child', 'ignore_keys'):
     out('Antigravity CLI\r\n>\r\nauto · Gemini · high')
 
@@ -80,7 +81,7 @@ while True:
     if data == b'\r':
         out('\x1b[?1049h' + usage.replace('\n', '\r\n'))
     if data == b'\x1b':
-        if mode == 'banner':
+        if mode in ('banner', 'banner_words'):
             out('\x1b[2J\x1b[HAntigravity CLI\r\n>\r\nauto · Gemini · high')
             mode = 'ok'
         elif mode != 'banner_stuck':
