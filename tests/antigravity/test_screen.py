@@ -49,6 +49,17 @@ class ScreenTests(unittest.TestCase):
         with self.assertRaises(QuotaError):
             self.parse(SCREEN[:-2])
 
+    def test_refresh_bounds_and_required_sections(self):
+        for value in ("8d", "7d 1m", "24h", "60m", "3h 60m"):
+            with self.subTest(value=value), self.assertRaises(QuotaError):
+                self.parse([line.replace("6d 11h 50m", value) for line in SCREEN])
+        with self.assertRaises(QuotaError):
+            self.parse([line.replace("4h 30m", "5h 1m") for line in SCREEN])
+        with self.assertRaises(QuotaError):
+            self.parse(SCREEN[1:])
+        with self.assertRaises(QuotaError):
+            self.parse(SCREEN[:8])
+
 
 if __name__ == "__main__":
     unittest.main()

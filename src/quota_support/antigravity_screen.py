@@ -57,9 +57,11 @@ def parse_screen(lines, scope_salt):
                     if not match:
                         raise QuotaError("incompatible_screen")
                     d, h1, m1, h2, m2, m3 = (int(x or 0) for x in match.groups())
-                    if h1 >= 24 or m1 >= 60 or m2 >= 60:
+                    minutes = d * 1440 + (h1 + h2) * 60 + m1 + m2 + m3
+                    maximum = 10080 if limit == "weekly" else 300
+                    if h1 >= 24 or h2 >= 24 or m1 >= 60 or m2 >= 60 or m3 >= 60 or minutes > maximum:
                         raise QuotaError("incompatible_screen")
-                    entry["refresh_minutes"] = d * 1440 + (h1 + h2) * 60 + m1 + m2 + m3
-    if "gemini" not in groups or any(set(limits) != {"weekly", "five_hour"} or any(set(entry) != {"remaining_percent", "refresh_minutes"} for entry in limits.values()) for limits in groups.values()):
+                    entry["refresh_minutes"] = minutes
+    if account is None or set(groups) != {"gemini", "claude_gpt"} or any(set(limits) != {"weekly", "five_hour"} or any(set(entry) != {"remaining_percent", "refresh_minutes"} for entry in limits.values()) for limits in groups.values()):
         raise QuotaError("incompatible_screen")
     return {"groups": groups, "scope_key": account}
