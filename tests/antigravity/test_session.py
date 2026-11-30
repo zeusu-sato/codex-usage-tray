@@ -1,0 +1,77 @@
+﻿import unittest
+
+from quota_support.agy_session import _Screen
+
+
+class ScreenTests(unittest.TestCase):
+    def test_overwrite_and_erase(self):
+        s = _Screen(10, 3)
+        s.feed(b"abcdef\rXY\x1b[K")
+        self.assertEqual(s.lines()[0], "XY")
+
+    def test_scroll_and_alt_screen(self):
+        s = _Screen(5, 2)
+        s.feed(b"one\r\ntwo\r\nthree")
+        self.assertEqual(s.lines(), ["two", "three"])
+        s.feed(b"\x1b[?1049hother\x1b[?1049l")
+        self.assertEqual(s.lines(), ["two", "three"])
+
+    def test_wrap_and_wide_characters(self):
+        s = _Screen(4, 3)
+        s.feed("ab漢z".encode())
+        self.assertEqual(s.lines()[:2], ["ab漢", "z"])
+
+    def test_device_status(self):
+        responses = []
+        s = _Screen(10, 3, responses.append)
+        s.feed(b"\x1b[2;3H\x1b[6n")
+        self.assertEqual(responses, [b"\x1b[2;3R"])
+
+class SessionTests(unittest.TestCase):
+    def run_session(self, mode, timeout=1.3):
+        import tempfile
+        import time
+        from unittest.mock import patch
+        from quota_support import agy_session
+        from quota_support.errors import QuotaError
+
+        class Terminal:
+            def __init__(self):
+                self.writes = []
+                self.terminated = self.closed = False
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme", "trust": b"Trust this workspace", "silent": b"", "exit": b""}[mode]
+            def write(self, data):
+                self.writes.append(data)
+                if data == b"/usage":
+                    self.pending = b"\x1b[1;1H\x1b[2K> /usage"
+                if data == b"\r":
+                    self.pending = b"\x1b[3;1HModels & Quota\r\nGEMINI MODELS\r\nFive Hour Limit Remaining"
+            def read(self, timeout):
+                if mode == "exit": raise EOFError
+                data, self.pending = self.pending, b""
+                if not data: time.sleep(timeout)
+                return data
+            def alive(self): return True
+            def terminate_tree(self): self.terminated = True
+            def close(self): self.closed = True
+        terminal = Terminal()
+        with tempfile.TemporaryDirectory() as folder, patch.object(agy_session, "_spawn_terminal", return_value=terminal), patch("time.sleep", side_effect=lambda n: None):
+            try:
+                result = agy_session.capture_usage_screen("agy", folder, timeout=timeout)
+            except QuotaError as error:
+                result = str(error)
+        self.assertTrue(terminal.terminated and terminal.closed)
+        return result, terminal.writes
+
+    def test_success(self):
+        result, writes = self.run_session("ok", 2)
+        self.assertIn("Models & Quota", "\n".join(result))
+        self.assertEqual(writes.count(b"/usage"), 1)
+        self.assertEqual(writes.count(b"\r"), 1)
+
+    def test_safe_failures(self):
+        for mode, expected in (("login", "not_logged_in"), ("setup", "setup_required"), ("trust", "setup_required"), ("silent", "timeout"), ("exit", "process_exit")):
+            with self.subTest(mode=mode):
+                result, writes = self.run_session(mode, 0.05)
+                self.assertEqual(result, expected)
+                self.assertEqual(writes, [])
