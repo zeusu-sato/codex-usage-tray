@@ -1,0 +1,65 @@
+"""Parse the quota portion of an Antigravity terminal screen.
+
+Never include screen text in exceptions or return values.
+"""
+import hashlib
+import hmac
+import re
+
+from quota_support.errors import QuotaError
+
+
+_GROUPS = {"GEMINI MODELS": "gemini", "CLAUDE AND GPT MODELS": "claude_gpt"}
+_LIMITS = {"Weekly Limit Remaining": "weekly", "Five Hour Limit Remaining": "five_hour"}
+_PERCENT = re.compile(r"\[[^\]]*\]\s+([0-9]{1,3}\.[0-9]{2})%")
+_REFRESH = re.compile(r"Refreshes in (?:(\d+)d(?: (\d+)h)?(?: (\d+)m)?|(\d+)h(?: (\d+)m)?|(\d+)m)")
+
+
+def parse_screen(lines, scope_salt):
+    if not isinstance(scope_salt, bytes) or len(scope_salt) < 32:
+        raise QuotaError("invalid_scope_salt")
+    group = None
+    limit = None
+    groups = {}
+    account = None
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("Account:"):
+            value = line[len("Account:"):].strip().lower()
+            if account is not None or not re.fullmatch(r"[^@\s\x00-\x1f\x7f]+@[^@\s\x00-\x1f\x7f]+", value) or len(value) > 320:
+                raise QuotaError("incompatible_screen")
+            account = hmac.new(scope_salt, b"antigravity-usage-account-v1\0" + value.encode("utf-8"), hashlib.sha256).hexdigest()
+        if line in _GROUPS:
+            group = _GROUPS[line]
+            if group in groups:
+                raise QuotaError("incompatible_screen")
+            groups[group] = {}
+            limit = None
+        elif line in _LIMITS and group:
+            limit = _LIMITS[line]
+            if limit in groups[group]:
+                raise QuotaError("incompatible_screen")
+            groups[group][limit] = {}
+        elif group and limit:
+            entry = groups[group][limit]
+            if line.startswith("["):
+                match = _PERCENT.fullmatch(line)
+                if not match or "remaining_percent" in entry or float(match[1]) > 100:
+                    raise QuotaError("incompatible_screen")
+                entry["remaining_percent"] = float(match[1])
+            elif line.startswith("Refreshes in") or line == "Quota available":
+                if "refresh_minutes" in entry:
+                    raise QuotaError("incompatible_screen")
+                if line == "Quota available":
+                    entry["refresh_minutes"] = None
+                else:
+                    match = _REFRESH.fullmatch(line)
+                    if not match:
+                        raise QuotaError("incompatible_screen")
+                    d, h1, m1, h2, m2, m3 = (int(x or 0) for x in match.groups())
+                    if h1 >= 24 or m1 >= 60 or m2 >= 60:
+                        raise QuotaError("incompatible_screen")
+                    entry["refresh_minutes"] = d * 1440 + (h1 + h2) * 60 + m1 + m2 + m3
+    if "gemini" not in groups or any(set(limits) != {"weekly", "five_hour"} or any(set(entry) != {"remaining_percent", "refresh_minutes"} for entry in limits.values()) for limits in groups.values()):
+        raise QuotaError("incompatible_screen")
+    return {"groups": groups, "scope_key": account}
