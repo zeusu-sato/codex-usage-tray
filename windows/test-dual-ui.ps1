@@ -6,6 +6,7 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 . (Join-Path $PSScriptRoot 'tests\TrayRegistrations.ps1')
 $root = Join-Path ([IO.Path]::GetTempPath()) ('credit-dual-ui-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory((Join-Path $root 'providers\claude'))
+[void][IO.Directory]::CreateDirectory((Join-Path $root 'providers\antigravity'))
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $fixture=Join-Path $root 'FixtureBackend.exe'
 & $compiler /nologo /target:exe /codepage:65001 "/out:$fixture" /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'tests\FixtureBackend.cs')
@@ -15,6 +16,7 @@ $forecast=@{status='comfortable';title='余裕があります';detail='テスト
 [IO.File]::WriteAllText((Join-Path $root 'fixture.json'),(@{remaining=68;configured=(-not $CaptureDemo);forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
 $forecast.status='tight';$forecast.title='ペースに注意'
 [IO.File]::WriteAllText((Join-Path $root 'providers\claude\fixture.json'),(@{remaining=24;configured=(-not $CaptureDemo);forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
+[IO.File]::WriteAllText((Join-Path $root 'providers\antigravity\fixture.json'),(@{remaining=93.4;forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
 Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -Path (Join-Path $PSScriptRoot 'tests\DualUiTest.cs'),(Join-Path $PSScriptRoot 'tests\DualUiTest.Capture.cs')
 function Wait-DualIdle($session) {
     $watch=[Diagnostics.Stopwatch]::StartNew()
@@ -37,7 +39,7 @@ try{
  Wait-DualIdle $session
  [DualUiTest]::VerifyToggle($session)
  }
- foreach($index in 1,0){
+ foreach($index in 2,1,0){
      [DualUiTest]::OpenProvider($session,$index)
      Wait-DualIdle $session
      [DualUiTest]::Capture($session,$root,$index)
@@ -63,6 +65,8 @@ try{
  Write-Output 'PASS: dual-provider Credit modes (61k/688/∞/¤), titles, summaries, tooltips, and purple tray backgrounds.'
 
 }finally{if($session){[DualUiTest]::Stop($session)};Remove-TestTrayRegistrations}
+$antiCommands=Get-ChildItem -LiteralPath (Join-Path $root 'providers\antigravity') -Filter 'command-*.txt' | ForEach-Object {Get-Content -LiteralPath $_.FullName}
+if (@($antiCommands).Count -eq 0 -or @($antiCommands | Where-Object { $_ -ne 'usage-check' }).Count -ne 0) { throw 'Antigravity called a non-usage command' }
 $commands=Get-ChildItem -LiteralPath $root -Filter 'command-*.txt' -Recurse | ForEach-Object {Get-Content -LiteralPath $_.FullName}
 if($commands -contains 'review-run' -or $commands -contains 'review-decide'){throw 'Unexpected AI-related action'}
 if($CaptureDemo){Write-Output 'PASS: synthetic dual-provider demo, no configured policies, no inference launch.'}
