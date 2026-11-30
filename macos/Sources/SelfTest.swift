@@ -89,6 +89,18 @@ func runSelfTests(output: URL) throws {
     changed.monitor = ["ok": true, "alert": false, "mismatch": false, "signature": String(repeating: "a", count: 64),
                        "title": "監視の基準と一致しています", "detail": "対象: VS Code", "baseline_label": "監視開始時: Demo", "current_label": "現在: Demo"]
     controller.render()
+    controller.selector.selectedSegment = 2; controller.providerChanged(controller.selector)
+    let anti = controller.states[2]
+    let savedAntiQuota = anti.quota
+    anti.quota = ["ok": true, "stale": false, "remaining_percent": 94.24, "title": "Usage ?? 94.24%"]
+    controller.render(); controller.renderIcon(anti)
+    try require(controller.remaining.stringValue == "94%", "Antigravity fractional quota is floored")
+    try require(anti.statusItem?.button?.accessibilityLabel()?.contains("94%") == true, "Antigravity accessibility quota is floored")
+    anti.quota = ["ok": false, "stale": true, "title": "初期設定が済んでいません", "note": "初期設定の確認が必要です。"]
+    controller.render()
+    try require(!controller.usageTitle.isHidden && controller.usageTitle.stringValue == "初期設定が済んでいません", "Antigravity setup title displayed")
+    try require(controller.usageTitle.toolTip == "初期設定の確認が必要です。" && controller.quotaDetail.toolTip == "初期設定の確認が必要です。", "Antigravity setup note displayed on tooltips")
+    anti.quota = savedAntiQuota
     controller.selector.selectedSegment = 1; controller.providerChanged(controller.selector)
     try require(controller.remaining.stringValue == "24%" && controller.usageTitle.isHidden, "Claude selection without duplicate title")
     controller.policySwitch.state = .on; controller.togglePolicy()

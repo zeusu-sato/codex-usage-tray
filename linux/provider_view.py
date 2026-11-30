@@ -1,3 +1,5 @@
+from math import floor
+
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMenu, QPushButton,
                             QSystemTrayIcon, QVBoxLayout, QWidget)
@@ -116,7 +118,7 @@ class ProviderView(QWidget):
             self.reply = reply
             value = remaining_value(reply)
             credit = credit_value(reply) if value is not None else None
-            self.value.setText(credit["title"] if credit else "?" if value is None else f"{value:g}%")
+            self.value.setText(credit["title"] if credit else "?" if value is None else f"{floor(value)}%")
             status = reply.get("forecast", {})
             self.value.setStyleSheet("font-size: 56px; font-weight: bold; color: " + (CREDIT_COLOR if credit else value_color(value, status.get("status"))))
             self.detail.setText(credit["summary"] if credit else reply.get("detail", "現在値を確認できません。"))
