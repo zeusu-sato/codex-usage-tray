@@ -1,10 +1,10 @@
 # Codex Usage Tray
 
-[English](README.md) · [Windows・Mac版ダウンロード](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.0) · [プライバシー](docs/PRIVACY.md)
+[English](README.md) · [Windows・Mac版ダウンロード](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.1) · [プライバシー](docs/PRIVACY.md)
 
 Codex、Claude Code、Google AntigravityのUsage残量を、Windowsの通知領域・Macのメニューバーに表示する非公式アプリです。数字とゲージで残量を確認でき、マウスを重ねると残量とリセット時刻を表示します。同じウィンドウから、各利用枠の詳細、Codexのバージョン、任意の追加対策を確認できます。
 
-**v0.6.0はWindows x64・macOS 13以降（Apple Silicon／Intel）向けの初期ベータ版です。UIは日本語です。** OpenAI・Anthropic・Googleとは独立した非公式プロジェクトです。
+**v0.6.1はWindows x64・macOS 13以降（Apple Silicon／Intel）向けの初期ベータ版です。UIは日本語です。** OpenAI・Anthropic・Googleとは独立した非公式プロジェクトです。
 
 **v0.5.0でCredit表示を追加しました。** Usageを使い切ってもCreditで使い続けられるときは、トレイの数字を紫で表示します。CodexはCreditの残高、Claudeは追加利用がオンのとき「今月の上限までの残り」です（Claudeは残高ではありません）。[残量表示の読み方](#残量表示の読み方)もご覧ください。
 
@@ -32,11 +32,12 @@ Claudeの監視には既存のClaude Codeとログインが必要で、AIレビ�
 
 **v0.6.0でGoogle Antigravityの残量表示を追加しました。** 3つ目のトレイアイコンと **Antigravity** タブに表示します。
 
-- 大きな数字とアイコンは、Geminiの週間枠と5時間枠のうち少ないほうです。一覧にはGemini Weekly、Gemini 5時間枠、Claude/GPT Weekly、Claude/GPT 5時間枠の4行を表示します。取得間隔は、ほかの製品と同じ5分です。
+- 大きな数字とアイコンは、Geminiの週間枠と5時間枠のうち少ないほうです。一覧にはGemini Weekly、Gemini 5時間枠、Claude/GPT Weekly、Claude/GPT 5時間枠の4行を表示します。残量は小数を切り捨てた整数で表示します。取得間隔は、ほかの製品と同じ5分です。
+- Antigravity IDEがインストールされている場合、そのロゴをアイコンの背景に使います。ロゴの画像は同梱せず、インストール済みのAntigravity IDEから読み込みます。
 - 公式のAntigravity CLI `agy` のインストールとログインが必要です。Windowsでは、PowerShellで`irm https://antigravity.google/cli/install.ps1 | iex`を実行して入手できます。
 - agyには残量を返す公開の仕組みがなく、`agy acp`でも利用枠を取得できません。そのため、見えない疑似端末でagyを起動し、`/usage`と入力して表示された画面の文字を読み取ります。疑似端末はWindowsではConPTY、Macではptyです。読み終えたらEscとCtrl+Cで終了します。**CLIの画面を読む非公式な方法のため、agyの更新で画面が変わると読めなくなることがあります。** そのときは未確認と表示し、推測した値は出しません。
-- agyへ送るキーは`/usage`・Enter・Esc・Ctrl+Cと、端末として必要な応答だけです。Enterは、`/usage`がコマンド候補として認識されたときだけ押します。プロンプトは送らず、Usageを消費しません。ログイン画面、初回設定、フォルダーの信頼の確認が表示されたときは、何も入力せずに失敗として扱います。30秒で終わらない場合は強制終了します。
-- agyは`%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`で起動します。Macでは`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`です。フォルダーの信頼の確認が出ると「agy の初期設定が済んでいません」と表示します。このフォルダーでagyを一度起動し、フォルダーを信頼してください。
+- agyへ送るキーは`/usage`・Enter・Esc・Ctrl+Cと、端末として必要な応答だけです。Enterは、`/usage`がコマンド候補として認識されたときだけ押します。プロンプトは送らず、Usageを消費しません。起動直後に「esc to dismiss」と書かれたお知らせが出たときは、Escで閉じてから続けます。Escは最大3回です。ログイン画面、初回設定、フォルダーの信頼の確認が表示されたときは、何も入力せずに失敗として扱います。30秒で終わらない場合は強制終了します。
+- agyは`%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`で起動します。Macでは`~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`です。フォルダーの信頼の確認が出ると、見出しに「初期設定が済んでいません」と表示します。このフォルダーでagyを一度起動し、フォルダーを信頼してください。
 - 画面のメールアドレスは、ローカルのsaltを使ったHMAC-SHA256の識別値にしてから捨てます。画面の文字は保存もログ出力もしません。agyの認証情報や設定ファイルは読みません。アプリ自身の外部通信は増えていません。agy自身の通信と記録はagyの設定に従います。
 - リセット時刻は、agyが表示する残り時間から換算した目安です。1分程度ずれることがあります。
 - AntigravityタブにはAIレビュー、追加対策、バージョン監視はありません。
@@ -135,7 +136,7 @@ powershell.exe -NoProfile -STA -File .\windows\test-ui.ps1
 powershell.exe -NoProfile -STA -File .\windows\test-dual-ui.ps1
 ```
 
-この手順はUIをビルドし、テスト用バックエンドで検証します。製品用バックエンドのパッケージ作成や実際のAI呼び出しは行いません。v0.6.0の範囲と制約は[リリースノート](docs/RELEASE_NOTES.md)をご覧ください。公開Issueには、残量記録、認証情報、個人の指示、未編集のAIレビューのファイルを添付しないでください。
+この手順はUIをビルドし、テスト用バックエンドで検証します。製品用バックエンドのパッケージ作成や実際のAI呼び出しは行いません。v0.6.1の範囲と制約は[リリースノート](docs/RELEASE_NOTES.md)をご覧ください。公開Issueには、残量記録、認証情報、個人の指示、未編集のAIレビューのファイルを添付しないでください。
 
 配布ZIPとインストーラを作る場合は、Windows x64、CPython 3.13.15、.NET Frameworkのコンパイラーを使用します。
 
@@ -144,4 +145,4 @@ python -m venv .venv
 .\packaging\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-固定したビルド用依存物をインストールし、バックエンドのテスト後に`dist/CodexUsageTray-0.6.0-windows-x64.zip`と`SHA256SUMS.txt`を作成します。インストーラの作成にはInno Setup 6が必要で、無い場合はZIPだけを作ります。WindowsのワークフローではUIテストも実行します。AI起動はテスト用の代替処理で確認し、認証情報や実際のAI呼び出しは使いません。将来のAIの調査結果が正しいことを保証するテストではありません。
+固定したビルド用依存物をインストールし、バックエンドのテスト後に`dist/CodexUsageTray-0.6.1-windows-x64.zip`と`SHA256SUMS.txt`を作成します。インストーラの作成にはInno Setup 6が必要で、無い場合はZIPだけを作ります。WindowsのワークフローではUIテストも実行します。AI起動はテスト用の代替処理で確認し、認証情報や実際のAI呼び出しは使いません。将来のAIの調査結果が正しいことを保証するテストではありません。

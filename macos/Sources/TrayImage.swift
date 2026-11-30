@@ -13,10 +13,19 @@ enum TrayImage {
         return NSColor(srgbRed: 0.37, green: 0.42, blue: 0.45, alpha: 1)
     }
     static func symbol(_ provider: String) -> NSImage? {
-        if provider == "antigravity" { return nil }
         if attempted.contains(provider) { return masks[provider] }
         attempted.insert(provider)
         let home = FileManager.default.homeDirectoryForCurrentUser
+        if provider == "antigravity" {
+            for applications in [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")] {
+                for name in ["Antigravity IDE.app", "Antigravity.app"] {
+                    let root = applications.appendingPathComponent(name + "/Contents/Resources/app")
+                    let file = root.appendingPathComponent("out/media/jetski-logo-white.svg")
+                    if let image = alphaMask(file) { masks[provider] = image; return image }
+                }
+            }
+            return nil
+        }
         let id = provider == "claude" ? "anthropic.claude-code" : "openai.chatgpt"
         for editor in [".vscode-insiders", ".vscode"] {
             let root = home.appendingPathComponent(editor + "/extensions").resolvingSymlinksInPath()
@@ -32,6 +41,26 @@ enum TrayImage {
             }
         }
         return nil
+    }
+    static func alphaMask(_ url: URL) -> NSImage? {
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 2 * 1024 * 1024,
+              let image = NSImage(contentsOf: url),
+              let source = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 128, pixelsHigh: 128,
+                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: source) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image.draw(in: NSRect(x: 0, y: 0, width: 128, height: 128), from: .zero, operation: .sourceOver, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        var left = 128, top = 128, right = -1, bottom = -1
+        for y in 0..<128 { for x in 0..<128 {
+            let alpha = source.colorAt(x: x, y: y)?.alphaComponent ?? 0
+            source.setColor(NSColor(deviceRed: 1, green: 1, blue: 1, alpha: alpha), atX: x, y: y)
+            if alpha > 0 { left = min(left, x); top = min(top, y); right = max(right, x); bottom = max(bottom, y) }
+        } }
+        guard right >= left, let result = source.cgImage?.cropping(to: CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)) else { return nil }
+        return NSImage(cgImage: result, size: NSSize(width: result.width, height: result.height))
     }
     private static func whiteMask(_ url: URL) -> NSImage? {
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 2 * 1024 * 1024,

@@ -17,9 +17,20 @@ internal static class TraySymbols
 
     static Bitmap Symbol(string provider)
     {
-        if(provider=="antigravity")return null;
         if(symbols.ContainsKey(provider))return symbols[provider];
         Bitmap result=null;
+        if(provider=="antigravity")
+        {
+            string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string program=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            foreach(string root in new string[]{Path.Combine(local,"Programs","Antigravity IDE"),Path.Combine(local,"Programs","Antigravity"),Path.Combine(program,"Antigravity IDE"),Path.Combine(program,"Antigravity")})
+            {
+                result=AntigravityMask(root);
+                if(result!=null)break;
+            }
+            symbols[provider]=result;
+            return result;
+        }
         string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         foreach(string editor in new string[]{".vscode-insiders",".vscode"})
         {
@@ -54,7 +65,24 @@ internal static class TraySymbols
         return result;
     }
 
+    internal static Bitmap AntigravityMask(string root)
+    {
+        try
+        {
+            string directory=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+            string file=Path.GetFullPath(Path.Combine(directory,"resources","app","resources","win32","code_150x150.png"));
+            if(!file.StartsWith(directory,StringComparison.OrdinalIgnoreCase)||!File.Exists(file)||new FileInfo(file).Length>2*1024*1024)return null;
+            return Mask(file,true);
+        }
+        catch(Exception){return null;}
+    }
+
     static Bitmap WhiteMask(string file)
+    {
+        return Mask(file,false);
+    }
+
+    static Bitmap Mask(string file,bool alphaOnly)
     {
         using(var source=new Bitmap(file))
         {
@@ -67,7 +95,7 @@ internal static class TraySymbols
                     Color c=source.GetPixel(x,y);
                     // Extract only the light symbol, excluding the Claude orange app tile.
                     int brightness=Math.Min(c.R,Math.Min(c.G,c.B));
-                    int alpha=(int)(c.A*Math.Max(0,Math.Min(1,(brightness-190)/55.0)));
+                    int alpha=alphaOnly?c.A:(int)(c.A*Math.Max(0,Math.Min(1,(brightness-190)/55.0)));
                     mask.SetPixel(x,y,Color.FromArgb(alpha,255,255,255));
                     if(alpha>0){left=Math.Min(left,x);top=Math.Min(top,y);right=Math.Max(right,x);bottom=Math.Max(bottom,y);}
                 }

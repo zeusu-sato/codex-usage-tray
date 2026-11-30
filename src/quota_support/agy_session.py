@@ -202,6 +202,7 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
     terminal = _spawn_terminal(argv, workspace, env, 160, 100)
     sent = set()
     phase = 1
+    banner_escapes = 0
 
     def send(data):
         if data not in (b"/usage", b"\r", b"\x1b", b"\x03", b"\x04") and not re.fullmatch(rb"\x1b\[\d+;\d+R", data):
@@ -236,19 +237,31 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
         while time.monotonic() < deadline:
             read_until(deadline)
             text = "\n".join(last).lower()
+            banner = "esc to dismiss" in text
+            if banner and time.monotonic() - changed < 0.5:
+                continue
             ready = (any(re.fullmatch(r"\s*>\s*", line) for line in last)
                      and any(" · " in line for line in last))
             # A login instruction in the header remains authoritative even on a
             # screen resembling the prompt; ordinary status hints do not.
             header = "\n".join(last[:next((i for i, line in enumerate(last) if re.fullmatch(r"\s*>\s*", line)), len(last))]).lower()
             login = r"\b(sign\s*in|log\s*in|login|authenticate|authentication)\b|https?://\S*(?:auth|login|signin)"
-            if re.search(login, header if ready else text):
+            filtered = [line for line in last if not line.strip().startswith(("┃", "│", "▌"))] if banner else last
+            filtered_text = "\n".join(filtered).lower() if banner else text
+            if re.search(login, header if ready and not banner else filtered_text):
                 raise QuotaError("not_logged_in")
-            choices = sum(bool(re.match(r"\s*[>›❯▸●] +\S", line)) for line in last)
+            choices = sum(bool(re.match(r"\s*[>›❯▸●] +\S", line)) for line in filtered)
             # Setup needs a question or visible choices, not a hint such as /theme.
             if (re.search(r"\bdo you trust\b|\(\s*y\s*/\s*n\s*\)|\byes\s*/\s*no\b", text)
-                    or (choices >= 2 and re.search(r"\b(theme|color|colour|inline|trust|setup)\b", text))):
+                    or (choices >= 2 and re.search(r"\b(theme|color|colour|inline|trust|setup)\b", filtered_text))):
                 raise QuotaError("setup_required")
+            if banner:
+                if banner_escapes >= 3:
+                    raise QuotaError("timeout")
+                send(b"\x1b")
+                banner_escapes += 1
+                changed = time.monotonic()
+                continue
             if ready and time.monotonic() - changed >= 0.5:
                 break
         else:

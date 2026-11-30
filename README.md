@@ -1,10 +1,10 @@
 # Codex Usage Tray
 
-[日本語](README.ja.md) · [Windows + Mac downloads](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.0) · [Privacy](docs/PRIVACY.md)
+[日本語](README.ja.md) · [Windows + Mac downloads](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.1) · [Privacy](docs/PRIVACY.md)
 
 An unofficial Windows system-tray and macOS menu-bar app that keeps your reported Codex, Claude Code, and Google Antigravity allowance in view. Hover over its number and gauge for the remaining percentage and reset time; open the window for quota details, client versions, and optional instructions you can review and switch on yourself.
 
-**v0.6.0 is an early beta for Windows x64 and macOS 13+ (Apple Silicon / Intel). The interface is currently Japanese.** This project is independent of OpenAI, Anthropic, and Google.
+**v0.6.1 is an early beta for Windows x64 and macOS 13+ (Apple Silicon / Intel). The interface is currently Japanese.** This project is independent of OpenAI, Anthropic, and Google.
 
 **v0.6.0 adds Google Antigravity (Gemini)** as a third tray icon and tab. See [Antigravity](#antigravity).
 
@@ -35,9 +35,9 @@ Claude monitoring requires an existing Claude Code installation and login. Revie
 **v0.6.0 adds Google Antigravity (Gemini).** It requires the official Antigravity CLI `agy`, installed and signed in. On Windows, the official installer runs in PowerShell with `irm https://antigravity.google/cli/install.ps1 | iex`.
 
 - `agy` has no public way to report quota, and `agy acp` does not provide it. The app therefore starts `agy` in a hidden pseudoterminal (ConPTY on Windows, a pty on macOS), types `/usage`, and reads the text on that screen. This is an **unofficial method**: if an `agy` update changes the screen, the value stays unknown, never guessed, until the app is updated.
-- The only keys sent are `/usage`, Enter, Esc, Ctrl+C, and terminal replies such as the cursor position. Enter is sent only after `/usage` is recognized as the first command suggestion. No prompt is sent and no Usage is consumed. If a login, first-run setup, or folder-trust screen appears, nothing is typed and the read fails. After reading, Esc and Ctrl+C close `agy`; a read is stopped after 30 seconds at most.
-- `agy` starts in `%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`. If it asks whether to trust that folder, the tab reports that `agy` setup is incomplete. Run `agy` once in that folder yourself and trust it.
-- The big number and icon show the lower of the Gemini weekly and five-hour windows. The list has four rows: Gemini weekly, Gemini five-hour, Claude/GPT weekly, and Claude/GPT five-hour. Reset times are converted from the remaining time `agy` displays and can differ by about a minute. Reads run every 5 minutes.
+- The only keys sent are `/usage`, Enter, Esc, Ctrl+C, and terminal replies such as the cursor position. Enter is sent only after `/usage` is recognized as the first command suggestion. No prompt is sent and no Usage is consumed. If a startup announcement marked "esc to dismiss" appears, Esc closes it first, at most three times. If a login, first-run setup, or folder-trust screen appears, nothing is typed and the read fails. After reading, Esc and Ctrl+C close `agy`; a read is stopped after 30 seconds at most.
+- `agy` starts in `%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`. If it asks whether to trust that folder, the tab heading reads 初期設定が済んでいません (setup incomplete). Run `agy` once in that folder yourself and trust it.
+- The big number and icon show the lower of the Gemini weekly and five-hour windows. The list has four rows: Gemini weekly, Gemini five-hour, Claude/GPT weekly, and Claude/GPT five-hour. Percentages are whole numbers rounded down, as for Codex and Claude. If Antigravity IDE is installed, its logo is read from that installation as the icon background; the logo is not bundled. Reset times are converted from the remaining time `agy` displays and can differ by about a minute. Reads run every 5 minutes.
 - The Antigravity tab has no additional instructions, AI review, or version monitoring.
 - The email address on the screen is turned into a local HMAC-SHA256 identifier and then discarded. Screen text is neither saved nor logged. The app does not read `agy` credentials or settings files and sends nothing to outside services; `agy` handles its own login, networking, and logging.
 
@@ -131,7 +131,7 @@ powershell.exe -NoProfile -STA -File .\windows\test-ui.ps1
 powershell.exe -NoProfile -STA -File .\windows\test-dual-ui.ps1
 ```
 
-These commands build the UI and exercise a fixture backend. They do not package the production backend or call live AI. See [release notes](docs/RELEASE_NOTES.md) for the scope and limitations of v0.6.0. Please omit quota snapshots, credentials, private instructions, and unredacted review files from public issues.
+These commands build the UI and exercise a fixture backend. They do not package the production backend or call live AI. See [release notes](docs/RELEASE_NOTES.md) for the scope and limitations of v0.6.1. Please omit quota snapshots, credentials, private instructions, and unredacted review files from public issues.
 
 For the complete ZIP and installer, use Windows x64 with CPython 3.13.15 and the .NET Framework compiler:
 
@@ -140,4 +140,4 @@ python -m venv .venv
 .\packaging\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-The build installs the pinned tools in `packaging/requirements-build.txt`, runs backend tests, and creates `dist/CodexUsageTray-0.6.0-windows-x64.zip` with `SHA256SUMS.txt`. Building the installer requires Inno Setup 6; without it, only the ZIP is built. The Windows workflow also runs UI tests. Both use synthetic review launches; they do not require Codex credentials or run live AI. These tests verify the app's consent and transport behavior, not the accuracy of a future AI review.
+The build installs the pinned tools in `packaging/requirements-build.txt`, runs backend tests, and creates `dist/CodexUsageTray-0.6.1-windows-x64.zip` with `SHA256SUMS.txt`. Building the installer requires Inno Setup 6; without it, only the ZIP is built. The Windows workflow also runs UI tests. Both use synthetic review launches; they do not require Codex credentials or run live AI. These tests verify the app's consent and transport behavior, not the accuracy of a future AI review.

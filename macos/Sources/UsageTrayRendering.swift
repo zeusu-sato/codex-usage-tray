@@ -5,7 +5,7 @@ extension UsageController {
         state.statusItem?.button?.image = TrayImage.make(provider: state.id, remaining: state.remaining, status: state.forecast.text("status"), credit: state.remaining == nil ? nil : state.credit)
         let tooltip = state.quota.text("tooltip")
         state.statusItem?.button?.toolTip = state.credit != nil && state.remaining != nil ? tooltip : state.name + " · " + (tooltip.isEmpty ? "残量を確認しています" : tooltip)
-        state.statusItem?.button?.setAccessibilityLabel(state.name + " 使用枠 " + (state.remaining == nil ? "未確認" : state.credit?.text("title") ?? (state.remaining.map { String(Int($0)) + "%" } ?? "未確認")))
+        state.statusItem?.button?.setAccessibilityLabel(state.name + " 使用枠 " + (state.remaining == nil ? "未確認" : state.credit?.text("title") ?? (state.remaining.map { String(Int(floor($0))) + "%" } ?? "未確認")))
     }
     func render() {
         guard window != nil else { return }
