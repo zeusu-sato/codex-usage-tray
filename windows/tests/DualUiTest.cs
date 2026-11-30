@@ -82,6 +82,15 @@ public static partial class DualUiTest {
             return String.Join(", ", busy.ToArray());
         });
     }
+    public static void VerifyAntigravitySetup(DualUiSession session) {
+        Invoke(session, delegate {
+            Form view = Views(session.Host)[2];
+            var tip = (ToolTip)Field(view, "helpTooltip");
+            Require(view.Controls["UsageTitle"].Text == "初期設定が済んでいません", "Antigravity setup title missing");
+            Require(tip.GetToolTip(view.Controls["UsageTitle"]) == "初期設定の確認が必要です。" && tip.GetToolTip(view.Controls["UsageDetail"]) == "初期設定の確認が必要です。", "Antigravity setup tooltips missing");
+            return null;
+        });
+    }
     public static void VerifyInitial(DualUiSession session) {
         Invoke(session, delegate {
             Form[] views = Views(session.Host);
@@ -89,7 +98,7 @@ public static partial class DualUiTest {
             Require(session.Host.Text.StartsWith("Codex + Claude + Antigravity Usage"), "Window title mismatch");
             Require(Tabs(session.Host).TabPages[2].Text == "Antigravity", "Antigravity tab missing");
             Require(views[2].Controls["Heading"].Text == "Antigravity Usage", "Antigravity heading mismatch");
-            Require(views[2].Controls["UsageRemaining"].Text == "93.4%", "Antigravity amount mismatch");
+            Require(views[2].Controls["UsageRemaining"].Text == "94%", "Antigravity amount mismatch");
             Require(views[2].Controls["UsageRemaining"].AccessibleName == "Antigravity\u306e\u6b8b\u308a\u4f7f\u7528\u67a0", "Antigravity accessibility mismatch");
             Require(!Object.ReferenceEquals(Field(views[0], "trayIcon"), Field(views[1], "trayIcon")) && !Object.ReferenceEquals(Field(views[1], "trayIcon"), Field(views[2], "trayIcon")), "Tray icons not distinct");
             foreach (string name in new string[] { "MitigationHeading", "StatusTitle", "UsageToggle", "StatusDetail", "ExpiryLabel", "ReviewWithAi", "OpenReviewReport", "ReviewStatus", "MonitorStatus" })

@@ -35,6 +35,13 @@ try {
         if ($window.Controls['UsageRemaining'].Text -ne "$percent%") { throw "Wrong quota at $percent%" }
         [PublicUiTest]::SaveIcon($window, (Join-Path $testRoot "icon-$percent.png"))
     }
+    Write-Fixture $data @{ remaining = 94.24 }
+    Refresh-Quota $window
+    if ($window.Controls['UsageRemaining'].Text -ne '94%') { throw 'Fractional quota must be floored' }
+    Write-Fixture $data @{ remaining = $null; stale = $true; title = '初期設定が済んでいません'; note = '初期設定の確認が必要です。' }
+    Refresh-Quota $window
+    $setupTip = [PublicUiTest]::Field($window, 'helpTooltip')
+    if ($window.Controls['UsageTitle'].Text -ne '初期設定が済んでいません' -or $setupTip.GetToolTip($window.Controls['UsageTitle']) -ne '初期設定の確認が必要です。' -or $setupTip.GetToolTip($window.Controls['UsageDetail']) -ne '初期設定の確認が必要です。') { throw 'Setup title or quota tooltips missing' }
     Write-Fixture $data @{ remaining = 98; stale = $true }
     Refresh-Quota $window
     if ($window.Controls['UsageTitle'].Text -ne 'Usage 未確認') { throw 'Stale title missing' }
