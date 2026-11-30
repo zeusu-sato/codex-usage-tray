@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 
 from quota_support.agy_session import _Screen
 
@@ -54,7 +54,7 @@ class SessionTests(unittest.TestCase):
             def __init__(self):
                 self.writes = []
                 self.terminated = self.closed = False
-                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_login": " ┃ Please sign in\r\n ┃ ESC TO DISMISS".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
             def write(self, data):
                 self.writes.append(data)
                 if data == b"/usage":
@@ -90,6 +90,13 @@ class SessionTests(unittest.TestCase):
                 result, writes = self.run_session(mode)
                 self.assertEqual(result, "usage_screen_missing")
                 self.assertNotIn(b"\r", writes)
+
+    def test_banner_security(self):
+        for mode, expected in (("banner_trust", "setup_required"), ("banner_login", "not_logged_in")):
+            with self.subTest(mode=mode):
+                result, writes = self.run_session(mode, 1)
+                self.assertEqual(result, expected)
+                self.assertEqual(writes, [])
 
     def test_safe_failures(self):
         for mode, expected in (("login", "not_logged_in"), ("setup", "setup_required"), ("trust", "setup_required"), ("silent", "timeout"), ("exit", "process_exit")):

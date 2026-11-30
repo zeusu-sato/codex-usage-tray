@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from pathlib import Path
 import re
 import secrets
@@ -37,7 +37,7 @@ def validate(snapshot):
             reset_time(window["resets_at"])
 
 
-def response(cache, now):
+def response(cache, now, folder=None):
     snapshot = cache.get("snapshot")
     validate(snapshot)
     result = quota.reply(cache, now)
@@ -53,13 +53,19 @@ def response(cache, now):
         lines = []
         for group, windows in (("Gemini", snapshot["windows"]), ("Claude/GPT", snapshot["other_windows"])):
             for window, label in ((windows[1], "Weekly"), (windows[0], "5時間枠")):
-                line = f'{group} {label}: 残り {window["remaining_percent"]:g}%'
+                line = f'{group} {label}: 残り {int(window["remaining_percent"])}%'
                 if window["resets_at"] is not None:
                     line += "  ·  リセット " + datetime.fromtimestamp(window["resets_at"], JST).strftime("%m/%d %H:%M JST")
                 lines.append(line)
         result["detail"] = "\n".join(lines)
+    if not result["stale"] and result["remaining_percent"] is not None:
+        result["title"] = f'Usage 残り {int(result["remaining_percent"])}%'
     if result["stale"]:
+        if cache.get("error") == "setup_required":
+            result["title"] = "初期設定が済んでいません"
         reason = REASONS.get(cache.get("error"), "Antigravity CLI から残量を読み取れませんでした。")
+        if cache.get("error") == "setup_required" and folder is not None:
+            reason = f"agy の初期設定が済んでいません。アプリ専用の {Path(folder) / 'agy-workspace'} で agy を一度起動し、表示に従って設定してください。"
         result["note"] = stale_note(bool(snapshot), reason)
     result["tooltip"] = result["tooltip"][:63]
     return result
@@ -80,7 +86,7 @@ def quota_command(folder, now):
                 cache = {"schema_version": 2}
             attempted = datetime.fromisoformat(cache["attempted_at"]) if cache.get("attempted_at") else None
             if attempted and attempted.tzinfo and 0 <= (now - attempted).total_seconds() < quota.MIN_REFRESH_SECONDS:
-                return response(cache, now)
+                return response(cache, now, folder)
             cache.update(source=source, attempted_at=now.isoformat(), last_ok=False)
             salt = cache.get("scope_salt")
             try:
@@ -117,4 +123,4 @@ def quota_command(folder, now):
             allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable"}
             cache.update(attempted_at=now.isoformat(), last_ok=False, error=code if code in allowed else "unavailable")
         write_json(folder / "quota-state.json", cache)
-        return response(cache, now)
+        return response(cache, now, folder)
