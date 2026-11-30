@@ -63,7 +63,7 @@ class RealTerminalTests(unittest.TestCase):
                 parse_screen(result, b'x' * 32)
                 self.assertEqual(data.count(b'/usage'), 1)
                 self.assertEqual(data.count(b'\r'), 1)
-                self.assertTrue(data.startswith(b'\x1b/usage'))
+                self.assertRegex(data, rb'^\x1b{1,3}/usage\r[\x1b\x03]*$')
 
     def test_banner_stuck_and_trust(self):
         result, data = self.run_mode('banner_stuck', 3)
