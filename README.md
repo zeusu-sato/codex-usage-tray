@@ -1,14 +1,16 @@
 # Codex Usage Tray
 
-[日本語](README.ja.md) · [Windows + Mac downloads](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.5.10) · [Privacy](docs/PRIVACY.md)
+[日本語](README.ja.md) · [Windows + Mac downloads](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.0) · [Privacy](docs/PRIVACY.md)
 
-An unofficial Windows system-tray and macOS menu-bar app that keeps your reported Codex and Claude Code allowance in view. Hover over its number and gauge for the remaining percentage and reset time; open the window for quota details, client versions, and optional instructions you can review and switch on yourself.
+An unofficial Windows system-tray and macOS menu-bar app that keeps your reported Codex, Claude Code, and Google Antigravity allowance in view. Hover over its number and gauge for the remaining percentage and reset time; open the window for quota details, client versions, and optional instructions you can review and switch on yourself.
 
-**v0.5.10 is an early beta for Windows x64 and macOS 13+ (Apple Silicon / Intel). The interface is currently Japanese.** This project is independent of OpenAI and Anthropic.
+**v0.6.0 is an early beta for Windows x64 and macOS 13+ (Apple Silicon / Intel). The interface is currently Japanese.** This project is independent of OpenAI, Anthropic, and Google.
+
+**v0.6.0 adds Google Antigravity (Gemini)** as a third tray icon and tab. See [Antigravity](#antigravity).
 
 **v0.5.0 adds Credit mode.** When Usage is exhausted but credits let you continue, the tray switches to a purple number: the Codex credit balance, or for Claude with extra usage on, the amount left up to this month's spending limit (not an account balance). See [Read the gauge](#read-the-gauge).
 
-An experimental [Linux tray (Japanese setup guide)](linux/README.ja.md) can also run from source. Live Codex/Claude quota display and five-minute refresh were verified on Kubuntu 26.04 with KDE Wayland. Client selection and version monitoring are included; AI review, instruction switches, and Linux distribution packages are not included yet.
+An experimental [Linux tray (Japanese setup guide)](linux/README.ja.md) can also run from source. Live Codex/Claude quota display and five-minute refresh were verified on Kubuntu 26.04 with KDE Wayland. Client selection and version monitoring are included; AI review, instruction switches, Antigravity, and Linux distribution packages are not included yet.
 
 ![Demo: native app with synthetic quota data and no additional policy enabled](docs/images/demo.png)
 
@@ -27,6 +29,17 @@ Demo screenshot using test data, not real accounts. Captured from the native UI 
 - Routine quota/version checks and arithmetic forecasts perform **no AI inference**. An explicitly approved Claude **AI review uses Codex**, consuming Codex allowance only after **Yes**. It follows the model selection and maximum supported reasoning rules below; ambiguous selection requires a choice before inference.
 
 Claude monitoring requires an existing Claude Code installation and login. Reviewing Claude additionally requires Codex. A separately enabled Claude proposal writes its guarded block to global `CLAUDE.md` under `%USERPROFILE%\.claude` (or `CLAUDE_CONFIG_DIR`); Codex proposals continue to use `AGENTS.md`. Neither client nor its credentials are bundled.
+
+## Antigravity
+
+**v0.6.0 adds Google Antigravity (Gemini).** It requires the official Antigravity CLI `agy`, installed and signed in. On Windows, the official installer runs in PowerShell with `irm https://antigravity.google/cli/install.ps1 | iex`.
+
+- `agy` has no public way to report quota, and `agy acp` does not provide it. The app therefore starts `agy` in a hidden pseudoterminal (ConPTY on Windows, a pty on macOS), types `/usage`, and reads the text on that screen. This is an **unofficial method**: if an `agy` update changes the screen, the value stays unknown, never guessed, until the app is updated.
+- The only keys sent are `/usage`, Enter, Esc, Ctrl+C, and terminal replies such as the cursor position. Enter is sent only after `/usage` is recognized as the first command suggestion. No prompt is sent and no Usage is consumed. If a login, first-run setup, or folder-trust screen appears, nothing is typed and the read fails. After reading, Esc and Ctrl+C close `agy`; a read is stopped after 30 seconds at most.
+- `agy` starts in `%LOCALAPPDATA%\CodexUsageTray\providers\antigravity\agy-workspace`. If it asks whether to trust that folder, the tab reports that `agy` setup is incomplete. Run `agy` once in that folder yourself and trust it.
+- The big number and icon show the lower of the Gemini weekly and five-hour windows. The list has four rows: Gemini weekly, Gemini five-hour, Claude/GPT weekly, and Claude/GPT five-hour. Reset times are converted from the remaining time `agy` displays and can differ by about a minute. Reads run every 5 minutes.
+- The Antigravity tab has no additional instructions, AI review, or version monitoring.
+- The email address on the screen is turned into a local HMAC-SHA256 identifier and then discarded. Screen text is neither saved nor logged. The app does not read `agy` credentials or settings files and sends nothing to outside services; `agy` handles its own login, networking, and logging.
 
 ## macOS
 
@@ -100,7 +113,7 @@ This project makes **no general promise of lower Usage** and does not establish 
 
 State is stored under `%LOCALAPPDATA%\CodexUsageTray`: minimal quota snapshots, client preferences and references, notification decisions, review files, and policy records. AGENTS backups can contain your private instructions. These files are not included in the release ZIP. The app does not read or copy credentials; the installed Codex process handles its own login. There is no added app analytics. Codex's own networking, logging, and data settings still apply. See [Privacy](docs/PRIVACY.md).
 
-If the gauge shows `?`, check the selected Codex or Claude client and its login, use **今すぐ確認** or **更新**, and inspect the message in the window. An unsupported account, incompatible response, missing client, or unavailable connection can leave the value unknown. A version-change alert alone does not require an AI review to resume quota reads. This app does not initiate login or require you to paste a token.
+If the gauge shows `?`, check the selected Codex, Claude, or Antigravity client and its login, use **今すぐ確認** or **更新**, and inspect the message in the window. An unsupported account, incompatible response, missing client, or unavailable connection can leave the value unknown. A version-change alert alone does not require an AI review to resume quota reads. This app does not initiate login or require you to paste a token.
 
 To remove the app, first turn off any enabled additional policy. For the installer version, uninstall it from Windows **Settings** → **Apps**; this also removes the login-startup shortcut the app created. For the ZIP version, also turn off login startup, choose **終了**, then delete the extracted folder. In both cases `%LOCALAPPDATA%\CodexUsageTray` remains; remove it separately only if you no longer need its reports or backups. Move an installation only after disabling startup and any active policy, because those can refer to its executable path.
 
@@ -118,7 +131,7 @@ powershell.exe -NoProfile -STA -File .\windows\test-ui.ps1
 powershell.exe -NoProfile -STA -File .\windows\test-dual-ui.ps1
 ```
 
-These commands build the UI and exercise a fixture backend. They do not package the production backend or call live AI. See [release notes](docs/RELEASE_NOTES.md) for the scope and limitations of v0.5.10. Please omit quota snapshots, credentials, private instructions, and unredacted review files from public issues.
+These commands build the UI and exercise a fixture backend. They do not package the production backend or call live AI. See [release notes](docs/RELEASE_NOTES.md) for the scope and limitations of v0.6.0. Please omit quota snapshots, credentials, private instructions, and unredacted review files from public issues.
 
 For the complete ZIP and installer, use Windows x64 with CPython 3.13.15 and the .NET Framework compiler:
 
@@ -127,4 +140,4 @@ python -m venv .venv
 .\packaging\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-The build installs the pinned tools in `packaging/requirements-build.txt`, runs backend tests, and creates `dist/CodexUsageTray-0.5.10-windows-x64.zip` with `SHA256SUMS.txt`. Building the installer requires Inno Setup 6; without it, only the ZIP is built. The Windows workflow also runs UI tests. Both use synthetic review launches; they do not require Codex credentials or run live AI. These tests verify the app's consent and transport behavior, not the accuracy of a future AI review.
+The build installs the pinned tools in `packaging/requirements-build.txt`, runs backend tests, and creates `dist/CodexUsageTray-0.6.0-windows-x64.zip` with `SHA256SUMS.txt`. Building the installer requires Inno Setup 6; without it, only the ZIP is built. The Windows workflow also runs UI tests. Both use synthetic review launches; they do not require Codex credentials or run live AI. These tests verify the app's consent and transport behavior, not the accuracy of a future AI review.
