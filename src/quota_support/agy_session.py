@@ -284,8 +284,30 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
         send(b"\r")
         while time.monotonic() < deadline:
             read_until(deadline)
-            text = "\n".join(last)
-            if all(marker in text for marker in ("Models & Quota", "GEMINI MODELS", "Five Hour Limit Remaining")) and time.monotonic() - changed >= 0.5:
+            from quota_support.antigravity_screen import _GROUPS, _LIMITS
+            groups = {}
+            group = limit = None
+            for raw in last:
+                line = raw.strip()
+                if line in _GROUPS:
+                    group = _GROUPS[line]
+                    groups.setdefault(group, {})
+                    limit = None
+                elif line in _LIMITS and group:
+                    limit = _LIMITS[line]
+                    groups[group].setdefault(limit, set())
+                elif group and limit:
+                    if line.startswith("["):
+                        groups[group][limit].add("percent")
+                    elif line.startswith("Refreshes in") or line == "Quota available":
+                        groups[group][limit].add("refresh")
+            complete = ("Models & Quota" in "\n".join(last)
+                        and any(line.strip().startswith("Account:") for line in last)
+                        and set(groups) == set(_GROUPS.values())
+                        and all(set(limits) == set(_LIMITS.values())
+                                and all(entry == {"percent", "refresh"} for entry in limits.values())
+                                for limits in groups.values()))
+            if complete and time.monotonic() - changed >= 0.5:
                 return list(last)
         raise QuotaError("usage_screen_missing")
     finally:
