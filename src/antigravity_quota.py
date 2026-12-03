@@ -20,6 +20,10 @@ REASONS = {
     "incompatible_screen": "Antigravity CLI の画面が対応形式と一致しません。続く場合はアプリの更新が必要です。",
     "usage_screen_missing": "Antigravity CLI の画面が対応形式と一致しません。続く場合はアプリの更新が必要です。",
 }
+DETAILS = {"account_format", "duplicate_group", "duplicate_limit", "percent_format",
+           "duplicate_refresh", "refresh_format", "refresh_range", "missing_account",
+           "missing_group", "missing_limit", "missing_entry"}
+
 
 
 def validate(snapshot):
@@ -80,10 +84,28 @@ def quota_command(folder, now):
             if existing.get("schema_version") == 2:
                 response(existing, now)
                 cache = existing
+            allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable", "unavailable"}
+            failures = cache.get("failures")
+            cleaned = []
+            if isinstance(failures, list):
+                for item in failures[-20:]:
+                    if not isinstance(item, dict) or set(item) != {"at", "error", "detail"}:
+                        continue
+                    try:
+                        timestamp = datetime.fromisoformat(item["at"])
+                        if timestamp.isoformat() != item["at"]:
+                            continue
+                    except (TypeError, ValueError):
+                        continue
+                    if not isinstance(item["error"], str) or item["error"] not in allowed or (item["detail"] is not None and (not isinstance(item["detail"], str) or item["detail"] not in DETAILS)):
+                        continue
+                    cleaned.append(item)
+            if "failures" in cache:
+                cache["failures"] = cleaned
             client = client_registry.current_identity(folder)
             source = client_registry.fingerprint(client)
             if cache.get("source") != source:
-                cache = {"schema_version": 2}
+                cache = {"schema_version": 2, "failures": cache.get("failures", [])}
             attempted = datetime.fromisoformat(cache["attempted_at"]) if cache.get("attempted_at") else None
             if attempted and attempted.tzinfo and 0 <= (now - attempted).total_seconds() < quota.MIN_REFRESH_SECONDS:
                 return response(cache, now, folder)
@@ -118,9 +140,19 @@ def quota_command(folder, now):
             cache["history"] = usage_forecast.record(cache.get("history"), snapshot["windows"], now.timestamp())
             cache.update(snapshot=snapshot, account_scope=scope, fetched_at=now.isoformat(), last_ok=True)
             cache.pop("error", None)
+            cache.pop("error_detail", None)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, quota.QuotaError, subprocess.SubprocessError, ImportError) as error:
             code = "client_unavailable" if isinstance(error, client_registry.ClientError) else str(error) if isinstance(error, quota.QuotaError) else "unavailable"
             allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable"}
-            cache.update(attempted_at=now.isoformat(), last_ok=False, error=code if code in allowed else "unavailable")
+            code = code if code in allowed else "unavailable"
+            detail = error.detail if isinstance(error, quota.QuotaError) and isinstance(error.detail, str) and error.detail in DETAILS and code == "incompatible_screen" else None
+            cache.update(attempted_at=now.isoformat(), last_ok=False, error=code)
+            cache.pop("error_detail", None)
+            if detail:
+                cache["error_detail"] = detail
+            failures = cache.get("failures")
+            if not isinstance(failures, list):
+                failures = []
+            cache["failures"] = (failures + [{"at": now.isoformat(), "error": code, "detail": detail}])[-20:]
         write_json(folder / "quota-state.json", cache)
         return response(cache, now, folder)
