@@ -45,6 +45,44 @@ class QuotaTests(unittest.TestCase):
             self.assertIn(quota.REASONS['not_logged_in'], result['note'])
             self.assertEqual(json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))['error'], 'not_logged_in')
 
+    def test_details_and_failure_history(self):
+        variants = {
+            "account_format": ["Account: fixture secret"] + LINES[1:],
+            "duplicate_group": LINES + ["GEMINI MODELS"],
+            "duplicate_limit": LINES[:3] + [LINES[2]] + LINES[3:],
+            "percent_format": [line.replace("95.97%", "95,97%") for line in LINES],
+            "duplicate_refresh": LINES[:5] + [LINES[4]] + LINES[5:],
+            "refresh_format": [line.replace("6d 11h 50m", "30s") for line in LINES],
+            "refresh_range": [line.replace("2h 20m", "5h 1m") for line in LINES],
+            "missing_account": LINES[1:],
+            "missing_group": LINES[:8],
+            "missing_limit": LINES[:5] + LINES[8:],
+            "missing_entry": LINES[:3] + LINES[4:],
+        }
+        now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen') as capture:
+            path = Path(folder, 'quota-state.json')
+            for index, (detail, lines) in enumerate(list(variants.items()) * 2):
+                capture.return_value = lines
+                quota.quota_command(folder, now + timedelta(minutes=6 * index))
+                state = json.loads(path.read_text(encoding='utf-8'))
+                self.assertEqual(state['error_detail'], detail)
+                self.assertEqual(state['failures'][-1]['detail'], detail)
+            self.assertEqual(len(state['failures']), 20)
+            self.assertNotIn('fixture secret', path.read_text(encoding='utf-8'))
+            failures = state['failures']
+            capture.return_value = LINES
+            quota.quota_command(folder, now + timedelta(minutes=6 * 22))
+            state = json.loads(path.read_text(encoding='utf-8'))
+            self.assertNotIn('error_detail', state)
+            self.assertEqual(state['failures'], failures)
+            capture.side_effect = QuotaError('incompatible_screen', detail='fixture secret')
+            quota.quota_command(folder, now + timedelta(minutes=6 * 23))
+            state = json.loads(path.read_text(encoding='utf-8'))
+            self.assertNotIn('error_detail', state)
+            self.assertIsNone(state['failures'][-1]['detail'])
+            self.assertNotIn('fixture secret', path.read_text(encoding='utf-8'))
+
     def test_available_and_other_expired(self):
         with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', return_value=LINES):
             now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)

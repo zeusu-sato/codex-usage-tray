@@ -54,7 +54,7 @@ class SessionTests(unittest.TestCase):
             def __init__(self):
                 self.writes = []
                 self.terminated = self.closed = False
-                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "partial": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
             def write(self, data):
                 self.writes.append(data)
                 if data == b"\x1b" and mode == "banner_words":
@@ -62,8 +62,21 @@ class SessionTests(unittest.TestCase):
                 if data == b"/usage":
                     self.pending = {"hint": b"\x1b[1;1H\x1b[2K/usage  Show models & quota\r\n\x1b[2K> /usage\r\n\x1b[2K", "ambiguous": b"\x1b[1;1H\x1b[2K> /usage\r\n\x1b[2K> /usage\r\n/usage  Show models & quota"}.get(mode, b"\x1b[1;1H\x1b[2K> /usage\r\n/usage  Show models & quota")
                 if data == b"\r":
-                    self.pending = b"\x1b[3;1HModels & Quota\r\nGEMINI MODELS\r\nFive Hour Limit Remaining"
+                    self.pending = b"\x1b[3;1HModels & Quota\r\nAccount: user@example.invalid\r\nGEMINI MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nFive Hour Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nCLAUDE AND GPT MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nFive Hour Limit Remaining\r\n[===] 100.00%\r\nQuota available"
+                    if mode == "partial":
+                        self.full_screen = self.pending
+                        self.pending = b"\x1b[3;1HModels & Quota\r\nAccount: user@example.invalid\r\nGEMINI MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available"
+                        self.partial_at = time.monotonic()
+                        self.partial_stage = 0
             def read(self, timeout):
+                if mode == "partial" and hasattr(self, "partial_at") and time.monotonic() - self.partial_at > 0.65:
+                    if self.partial_stage == 0:
+                        self.pending = self.full_screen.split(b"CLAUDE AND GPT MODELS")[0]
+                        self.partial_stage = 1
+                        self.partial_at = time.monotonic()
+                    elif self.partial_stage == 1:
+                        self.pending = self.full_screen
+                        self.partial_stage = 2
                 if mode == "exit": raise EOFError
                 data, self.pending = self.pending, b""
                 if not data: time.sleep(timeout)
@@ -84,6 +97,11 @@ class SessionTests(unittest.TestCase):
         result, writes = self.run_session("ok", 2)
         self.assertIn("Models & Quota", "\n".join(result))
         self.assertEqual(writes.count(b"/usage"), 1)
+        self.assertEqual(writes.count(b"\r"), 1)
+
+    def test_waits_for_partial_screens(self):
+        result, writes = self.run_session("partial", 4)
+        self.assertIn("CLAUDE AND GPT MODELS", result)
         self.assertEqual(writes.count(b"\r"), 1)
 
     def test_no_enter_for_hint_above_prompt_or_ambiguous_prompt(self):
