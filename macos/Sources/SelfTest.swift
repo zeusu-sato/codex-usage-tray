@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 final class FixtureBackend: BackendCalling {
     var calls: [String] = []
@@ -56,6 +57,33 @@ func runSelfTests(output: URL) throws {
     try require(selectUpdate(releases, current: "1.0.0") == "1.1.0-rc.1", "Release selection")
     try require(updatePage("1.2.3")?.absoluteString == "https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v1.2.3", "Release URL")
     try require(updatePage("1.2.3/../../evil") == nil && updatePage("1.2.3?x=1") == nil, "Invalid release URL rejected")
+    try require(allowedUpdateURL(URL(string: "https://github.com/a")!), "Allowed host")
+    try require(!allowedUpdateURL(URL(string: "https://github.com.evil.example/a")!) && !allowedUpdateURL(URL(string: "http://github.com/a")!), "Rejected host")
+    let bytes = Data("abc".utf8), sum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  update.zip"
+    try require(verifyUpdate(bytes, sums: sum, filename: "update.zip"), "SHA256 verified")
+    try require(!verifyUpdate(Data("bad".utf8), sums: sum, filename: "update.zip") && !verifyUpdate(bytes, sums: sum, filename: "other.zip"), "SHA256 mismatch rejected")
+    let fm = FileManager.default, root = output.appendingPathComponent("update-fixture")
+    try? fm.removeItem(at: root); try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+    let source = root.appendingPathComponent("new.app"), destination = root.appendingPathComponent("old.app")
+    for (url, version) in [(source, "2.0.0"), (destination, "1.0.0")] {
+        let contents = url.appendingPathComponent("Contents"); try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+        let plist: [String: Any] = ["CFBundleIdentifier": "test.update", "CFBundleShortVersionString": version]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+    }
+    try require(validUpdateBundle(source, identifier: "test.update", version: "2.0.0"), "Bundle validated")
+    try require(!validUpdateBundle(source, identifier: "wrong", version: "2.0.0") && !validUpdateBundle(source, identifier: "test.update", version: "3.0.0"), "Invalid bundle rejected")
+    do { try replaceUpdateBundle(source, destination: destination) { throw TrayError.message("fixture") }; throw TrayError.message("Rollback not tested") } catch {}
+    try require(validUpdateBundle(destination, identifier: "test.update", version: "1.0.0"), "Rollback restored old bundle")
+    let archive = root.appendingPathComponent("fixture.zip")
+    let zipProcess = Process(); zipProcess.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+    zipProcess.arguments = ["-c", "-k", "--keepParent", source.path, archive.path]
+    try zipProcess.run(); zipProcess.waitUntilExit()
+    try require(zipProcess.terminationStatus == 0, "Fixture ZIP created")
+    let archiveData = try Data(contentsOf: archive)
+    let digest = SHA256.hash(data: archiveData).map { String(format: "%02x", $0) }.joined()
+    try installUpdateArchive(archiveData, sumsData: Data((digest + "  fixture.zip\n").utf8), name: "fixture.zip", identifier: "test.update", version: "2.0.0", destination: destination)
+    try require(validUpdateBundle(destination, identifier: "test.update", version: "2.0.0"), "ZIP verified and replacement installed")
     try require(usageWindowTitle("0.5.1") == "Codex + Claude + Antigravity Usage 0.5.1", "Versioned window title")
     try require(usageWindowTitle(nil) == "Codex + Claude + Antigravity Usage", "Window title without version")
     try require(usageWindowTitle("") == "Codex + Claude + Antigravity Usage", "Window title with empty version")

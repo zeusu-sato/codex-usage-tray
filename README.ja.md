@@ -1,10 +1,10 @@
 # Codex Usage Tray
 
-[English](README.md) · [Windows・Mac版ダウンロード](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.4) · [プライバシー](docs/PRIVACY.md)
+[English](README.md) · [Windows・Mac版ダウンロード](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.5) · [プライバシー](docs/PRIVACY.md)
 
 Codex、Claude Code、Google AntigravityのUsage残量を、Windowsの通知領域・Macのメニューバーに表示する非公式アプリです。数字とゲージで残量を確認でき、マウスを重ねると残量とリセット時刻を表示します。同じウィンドウから、各利用枠の詳細、Codexのバージョン、任意の追加対策を確認できます。
 
-**v0.6.4はWindows x64・macOS 13以降（Apple Silicon／Intel）向けの初期ベータ版です。UIは日本語です。** OpenAI・Anthropic・Googleとは独立した非公式プロジェクトです。
+**v0.6.5はWindows x64・macOS 13以降（Apple Silicon／Intel）向けの初期ベータ版です。UIは日本語です。** OpenAI・Anthropic・Googleとは独立した非公式プロジェクトです。
 
 **v0.5.0でCredit表示を追加しました。** Usageを使い切ってもCreditで使い続けられるときは、トレイの数字を紫で表示します。CodexはCreditの残高、Claudeは追加利用がオンのとき「今月の上限までの残り」です（Claudeは残高ではありません）。[残量表示の読み方](#残量表示の読み方)もご覧ください。
 
@@ -120,7 +120,7 @@ AIレビューでは報告書を作り、必要に応じて追加指示を提案
 
 削除するときは、先に有効な追加対策を無効にします。インストーラ版はWindowsの **設定** → **アプリ** からアンインストールします。このとき、アプリが作ったログイン時起動のショートカットも削除します。ZIP版は、ログイン時起動も無効にし、**終了** を選んでから展開フォルダーを削除します。どちらの場合も`%LOCALAPPDATA%\CodexUsageTray`は残るため、報告書やバックアップが不要な場合だけ削除してください。移動する場合も、実行ファイルへの参照を持つ追加対策とログイン時起動を先に無効にしてください。
 
-新しい版の確認はWindows版とMac版の機能です。起動の約15秒後と、その後24時間ごとに、`api.github.com`のこのリポジトリのリリース一覧へ匿名のGETを送ります。認証情報・メールアドレス・残量・識別子は送らず、User-Agentは`CodexUsageTray`だけです。通常の通信と同様に、GitHubにはIPアドレスが届きます。新しい版があれば、メニューとウィンドウに **v… にアップデート** を表示します。Windows版では押したときだけインストーラをダウンロードし、リリースの`SHA256SUMS.txt`と一致した場合だけ実行します。Mac版ではブラウザーで配布ページを開くだけです。自動では更新しません。定期的なAIによる調査は行いません。
+新しい版の確認はWindows版とMac版の機能です。起動の約15秒後と、その後24時間ごとに、`api.github.com`のこのリポジトリのリリース一覧へ匿名のGETを送ります。認証情報・メールアドレス・残量・識別子は送らず、User-Agentは`CodexUsageTray`だけです。通常の通信と同様に、GitHubにはIPアドレスが届きます。新しい版があれば、メニューとウィンドウに **v… にアップデート** を表示します。Windows版では押したときだけインストーラをダウンロードし、リリースの`SHA256SUMS.txt`と一致した場合だけ実行します。Mac版では押したときだけZIPをダウンロードし、SHA256とアプリの識別子・バージョンを確認してから置き換えて再起動します。失敗した場合は元のアプリに戻し、ブラウザーで配布ページを開きます。自動では更新しません。定期的なAIによる調査は行いません。
 
 ## ソースコードと開発
 
@@ -136,7 +136,7 @@ powershell.exe -NoProfile -STA -File .\windows\test-ui.ps1
 powershell.exe -NoProfile -STA -File .\windows\test-dual-ui.ps1
 ```
 
-この手順はUIをビルドし、テスト用バックエンドで検証します。製品用バックエンドのパッケージ作成や実際のAI呼び出しは行いません。v0.6.4の範囲と制約は[リリースノート](docs/RELEASE_NOTES.md)をご覧ください。公開Issueには、残量記録、認証情報、個人の指示、未編集のAIレビューのファイルを添付しないでください。
+この手順はUIをビルドし、テスト用バックエンドで検証します。製品用バックエンドのパッケージ作成や実際のAI呼び出しは行いません。v0.6.5の範囲と制約は[リリースノート](docs/RELEASE_NOTES.md)をご覧ください。公開Issueには、残量記録、認証情報、個人の指示、未編集のAIレビューのファイルを添付しないでください。
 
 配布ZIPとインストーラを作る場合は、Windows x64、CPython 3.13.15、.NET Frameworkのコンパイラーを使用します。
 
@@ -145,4 +145,4 @@ python -m venv .venv
 .\packaging\build.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-固定したビルド用依存物をインストールし、バックエンドのテスト後に`dist/CodexUsageTray-0.6.4-windows-x64.zip`と`SHA256SUMS.txt`を作成します。インストーラの作成にはInno Setup 6が必要で、無い場合はZIPだけを作ります。WindowsのワークフローではUIテストも実行します。AI起動はテスト用の代替処理で確認し、認証情報や実際のAI呼び出しは使いません。将来のAIの調査結果が正しいことを保証するテストではありません。
+固定したビルド用依存物をインストールし、バックエンドのテスト後に`dist/CodexUsageTray-0.6.5-windows-x64.zip`と`SHA256SUMS.txt`を作成します。インストーラの作成にはInno Setup 6が必要で、無い場合はZIPだけを作ります。WindowsのワークフローではUIテストも実行します。AI起動はテスト用の代替処理で確認し、認証情報や実際のAI呼び出しは使いません。将来のAIの調査結果が正しいことを保証するテストではありません。

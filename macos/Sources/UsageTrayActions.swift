@@ -1,5 +1,6 @@
 import AppKit
 import ServiceManagement
+import CryptoKit
 
 extension UsageController {
     func showWindow() { showRequested = true; NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil) }
@@ -9,7 +10,7 @@ extension UsageController {
             let menu = NSMenu()
             let open = menu.addItem(withTitle: states[selected].name + "の残量を開く", action: #selector(openFromMenu), keyEquivalent: ""); open.target = self
             let update = menu.addItem(withTitle: "更新", action: #selector(refreshClicked), keyEquivalent: ""); update.target = self
-            if let version = updateVersion { let item = menu.addItem(withTitle: "v\(version) にアップデート", action: #selector(openUpdate), keyEquivalent: ""); item.target = self }
+            if let version = updateVersion { let item = menu.addItem(withTitle: updateInstalling ? "ダウンロード中…" : "v\(version) にアップデート", action: #selector(openUpdate), keyEquivalent: ""); item.target = self; item.isEnabled = !updateInstalling }
             menu.addItem(.separator()); let exit = menu.addItem(withTitle: "終了", action: #selector(quit), keyEquivalent: "q"); exit.target = self
             states[selected].statusItem?.menu = menu
             sender.performClick(nil)
@@ -195,5 +196,105 @@ extension UsageController {
             session.finishTasksAndInvalidate()
         }.resume()
     }
-    @objc func openUpdate() { if let version = updateVersion, let url = updatePage(version) { NSWorkspace.shared.open(url) } }
+    @objc func openUpdate() {
+        guard !updateInstalling, let version = updateVersion, let page = updatePage(version) else { return }
+        updateInstalling = true; updateButton.title = "ダウンロード中…"; updateButton.isEnabled = false
+        DispatchQueue.global(qos: .utility).async {
+            let result = Result { try installUpdate(version: version) }
+            DispatchQueue.main.async {
+                self.updateInstalling = false; self.updateButton.isEnabled = true; self.updateButton.title = "v\(version) にアップデート"
+                switch result { case .success: NSApp.terminate(nil); case .failure: NSWorkspace.shared.open(page) }
+            }
+        }
+    }
+}
+
+
+func allowedUpdateURL(_ url: URL) -> Bool {
+    guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil, url.port == nil, let host = url.host?.lowercased() else { return false }
+    return ["github.com", "api.github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"].contains(host)
+}
+private final class DownloadDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        guard let url = request.url, allowedUpdateURL(url) else { completionHandler(nil); return }
+        var clean = URLRequest(url: url); clean.setValue("CodexUsageTray", forHTTPHeaderField: "User-Agent"); completionHandler(clean)
+    }
+}
+func downloadUpdate(_ url: URL) throws -> Data {
+    guard allowedUpdateURL(url) else { throw TrayError.message("Invalid download URL") }
+    let config = URLSessionConfiguration.ephemeral
+    config.httpShouldSetCookies = false; config.httpCookieStorage = nil; config.urlCredentialStorage = nil; config.urlCache = nil
+    config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 180
+    let session = URLSession(configuration: config, delegate: DownloadDelegate(), delegateQueue: nil)
+    defer { session.invalidateAndCancel() }
+    let semaphore = DispatchSemaphore(value: 0)
+    var result: Result<Data, Error> = .failure(TrayError.message("Download failed"))
+    var request = URLRequest(url: url); request.setValue("CodexUsageTray", forHTTPHeaderField: "User-Agent")
+    session.dataTask(with: request) { data, response, error in
+        if let error = error { result = .failure(error) }
+        else if let response = response as? HTTPURLResponse, response.statusCode == 200, let final = response.url, allowedUpdateURL(final), let data = data { result = .success(data) }
+        semaphore.signal()
+    }.resume()
+    semaphore.wait(); return try result.get()
+}
+func verifyUpdate(_ data: Data, sums: String, filename: String) -> Bool {
+    let matches = sums.split(whereSeparator: \.isNewline).compactMap { line -> String? in
+        let parts = line.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+        guard parts.count == 2, parts[1].trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "*")) == filename else { return nil }
+        return String(parts[0]).lowercased()
+    }
+    let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    return matches.count == 1 && matches[0] == digest
+}
+func validUpdateBundle(_ url: URL, identifier: String, version: String) -> Bool {
+    guard let data = try? Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+          let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return false }
+    return info["CFBundleIdentifier"] as? String == identifier && info["CFBundleShortVersionString"] as? String == version
+}
+func replaceUpdateBundle(_ source: URL, destination: URL, afterReplace: () throws -> Void = {}) throws {
+    let fm = FileManager.default, parent = destination.deletingLastPathComponent()
+    let staged = parent.appendingPathComponent(".update-" + UUID().uuidString + ".app")
+    let backup = parent.appendingPathComponent(".backup-" + UUID().uuidString + ".app")
+    defer { try? fm.removeItem(at: staged) }
+    try fm.copyItem(at: source, to: staged); try fm.moveItem(at: destination, to: backup)
+    do {
+        try fm.moveItem(at: staged, to: destination)
+        try afterReplace()
+    } catch {
+        if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+        try fm.moveItem(at: backup, to: destination); throw error
+    }
+    try? fm.removeItem(at: backup)
+}
+func installUpdate(version: String) throws {
+    guard updatePage(version) != nil, let identifier = Bundle.main.bundleIdentifier else { throw TrayError.message("Invalid release") }
+    #if arch(arm64)
+    let arch = "arm64"
+    #elseif arch(x86_64)
+    let arch = "x86_64"
+    #else
+    throw TrayError.message("Unsupported architecture")
+    #endif
+    let name = "CodexUsageTray-\(version)-macos-\(arch).zip"
+    let base = "https://github.com/zeusu-sato/codex-usage-tray/releases/download/v\(version)/"
+    guard let zipURL = URL(string: base + name), let sumsURL = URL(string: base + "SHA256SUMS.txt") else { throw TrayError.message("Invalid URL") }
+    let zip = try downloadUpdate(zipURL), sumsData = try downloadUpdate(sumsURL)
+    try installUpdateArchive(zip, sumsData: sumsData, name: name, identifier: identifier, version: version, destination: Bundle.main.bundleURL) {
+        let launcher = Process(); launcher.executableURL = URL(fileURLWithPath: "/bin/sh")
+        launcher.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 1; done; /usr/bin/open -n \"$2\"", "update", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundleURL.path]
+        try launcher.run()
+    }
+}
+func installUpdateArchive(_ zip: Data, sumsData: Data, name: String, identifier: String, version: String, destination: URL, afterReplace: () throws -> Void = {}) throws {
+    guard let sums = String(data: sumsData, encoding: .utf8), verifyUpdate(zip, sums: sums, filename: name) else { throw TrayError.message("Checksum mismatch") }
+    let fm = FileManager.default, temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: temp, withIntermediateDirectories: true); defer { try? fm.removeItem(at: temp) }
+    let archive = temp.appendingPathComponent(name), extracted = temp.appendingPathComponent("extracted")
+    try zip.write(to: archive); try fm.createDirectory(at: extracted, withIntermediateDirectories: true)
+    let ditto = Process(); ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); ditto.arguments = ["-x", "-k", archive.path, extracted.path]
+    try ditto.run(); ditto.waitUntilExit()
+    guard ditto.terminationStatus == 0 else { throw TrayError.message("Extraction failed") }
+    let apps = try fm.contentsOfDirectory(at: extracted, includingPropertiesForKeys: nil).filter { $0.pathExtension == "app" }
+    guard apps.count == 1, validUpdateBundle(apps[0], identifier: identifier, version: version) else { throw TrayError.message("Invalid bundle") }
+    try replaceUpdateBundle(apps[0], destination: destination, afterReplace: afterReplace)
 }

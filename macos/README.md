@@ -1,10 +1,10 @@
 # Codex Usage Tray for macOS
 
-This guide describes **v0.6.4**, including Credit mode (a purple number after Usage is exhausted) and Google Antigravity support. Windows quota retrieval was observed successfully with Claude 2.1.266 and 2.1.291; actual Mac account/Keychain access remains unverified.
+This guide describes **v0.6.5**, including Credit mode (a purple number after Usage is exhausted) and Google Antigravity support. Windows quota retrieval was observed successfully with Claude 2.1.266 and 2.1.291; actual Mac account/Keychain access remains unverified.
 
 macOS 13 or later. Separate native builds are provided for **Apple Silicon (arm64)** and **Intel (x86_64)**. The UI is Japanese; quota reset labels use JST, matching the Windows edition.
 
-1. Download the ZIP for your Mac from the [v0.6.4 release](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.4) and extract it.
+1. Download the ZIP for your Mac from the [v0.6.5 release](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.5) and extract it.
 2. Move **Codex Usage Tray.app** to **Applications** before enabling login startup or additional instructions. Keep the app bundle intact; its Python backend is included.
 3. Open the app. The first launch shows the shared window; later launches use the menu bar. Click the Codex, Claude, or Antigravity number to open that provider. Right-click any icon for refresh and quit.
 4. Install and log into your own Codex / Claude Code / Antigravity CLI `agy` client. Registered VS Code and VS Code Insiders extensions and native CLI installations are detected. If there is more than one client, use **クライアントを選ぶ…**.
@@ -14,7 +14,7 @@ The beta is **ad-hoc signed, not Developer ID signed or notarized**. If macOS bl
 ## Behavior
 
 - Three menu-bar icons show reported remaining quota; faint Codex and Claude symbols are loaded from the user's official extensions. No standalone provider logo assets are distributed. Numbers and the color outlook remain available when the local images are absent.
-- New releases are checked anonymously at startup and periodically; the update button only opens the GitHub release page in the browser.
+- New releases are checked anonymously at startup and periodically; the update button downloads and verifies the ZIP before replacing the app. If the update fails, the release page opens in the browser.
 - Quota reads run every five minutes; local client/version checks run every fifteen minutes. Forecasts reuse small local histories. Routine checks do not start model inference.
 - Claude Code metadata is experimental. Identified stable versions **2.1.263 or newer** may attempt the same bounded control exchange, with no exact upper version pin. Each response is validated; an incompatible response remains unknown without a prompt or AI fallback. Global five-hour and weekly windows are included; model-specific limits and extra usage are excluded. Static inspection of Windows versions 2.1.263 and 2.1.266 does not establish Mac-account or future-version compatibility; this is not a stable public API guarantee.
 - Antigravity is read by starting `agy` in a hidden pty, typing `/usage`, and reading the screen text. This unofficial method can stop working when an `agy` update changes the screen; the value then stays unknown. Only `/usage`, Enter, Esc, Ctrl+C, and terminal replies are sent; no prompt is sent and no Usage is consumed. A login, setup, or folder-trust screen ends the read without typing anything, and each read is stopped after 30 seconds at most. `agy` starts in `~/Library/Application Support/CodexUsageTray/providers/antigravity/agy-workspace`; if the tab reports that setup is incomplete, run `agy` once in that folder and trust it. The email address is kept only as an HMAC identifier, screen text is not saved or logged, and `agy` credentials are not read. The Antigravity tab has no additional instructions, AI review, or version monitoring.
@@ -36,7 +36,7 @@ The package uses the hash-pinned Python.org CPython 3.13.15 macOS installer. `co
 
 macOS 13以降が対象です。Apple Silicon（M1以降）は`macos-arm64`、Intel Macは`macos-x86_64`のZIPを選び、展開した**Codex Usage Tray.appをアプリケーションフォルダーへ移動**してください。Pythonの追加導入は不要です。
 
-この手順はv0.6.4向けです。WindowsのClaude 2.1.266・2.1.291では残量取得の成功を確認していますが、Macの実アカウント／Keychainでの確認とは別です。
+この手順はv0.6.5向けです。WindowsのClaude 2.1.266・2.1.291では残量取得の成功を確認していますが、Macの実アカウント／Keychainでの確認とは別です。
 
 初回は共通画面を開き、以降はメニューバーに常駐します。Codex／Claude／Antigravityの数字をクリックすると、そのサービスの詳細を表示します。VS Code拡張または公式CLIを導入し、各クライアントでログインしてください。複数ある場合は「クライアントを選ぶ…」から選択します。
 
