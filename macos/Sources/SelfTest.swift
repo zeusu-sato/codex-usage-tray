@@ -104,7 +104,7 @@ func runSelfTests(output: URL) throws {
     controller.refresh(controller.states[0], usage: true, monitor: false)
     try spinUntil { !controller.states[0].busy }
     guard let resetTimer = controller.states[0].resetTimer else { throw TrayError.message("Reset timer missing") }
-    try require(resetTimer.timeInterval >= 30, "Reset timer respects refresh throttle")
+    try require(resetTimer.fireDate.timeIntervalSinceNow >= 29, "Reset timer respects refresh throttle")
     fixture.lock.lock(); fixture.resetAt = nil; fixture.lock.unlock()
     resetTimer.fire()
     try spinUntil { fixture.count("usage-check") >= beforeReset + 2 && !controller.states[0].busy }
