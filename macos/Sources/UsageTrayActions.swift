@@ -247,8 +247,9 @@ func verifyUpdate(_ data: Data, sums: String, filename: String) -> Bool {
     return matches.count == 1 && matches[0] == digest
 }
 func validUpdateBundle(_ url: URL, identifier: String, version: String) -> Bool {
-    guard let bundle = Bundle(url: url) else { return false }
-    return bundle.bundleIdentifier == identifier && bundle.infoDictionary?["CFBundleShortVersionString"] as? String == version
+    guard let data = try? Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+          let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return false }
+    return info["CFBundleIdentifier"] as? String == identifier && info["CFBundleShortVersionString"] as? String == version
 }
 func replaceUpdateBundle(_ source: URL, destination: URL, afterReplace: () throws -> Void = {}) throws {
     let fm = FileManager.default, parent = destination.deletingLastPathComponent()
