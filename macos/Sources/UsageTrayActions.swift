@@ -9,6 +9,7 @@ extension UsageController {
             let menu = NSMenu()
             let open = menu.addItem(withTitle: states[selected].name + "の残量を開く", action: #selector(openFromMenu), keyEquivalent: ""); open.target = self
             let update = menu.addItem(withTitle: "更新", action: #selector(refreshClicked), keyEquivalent: ""); update.target = self
+            if let version = updateVersion { let item = menu.addItem(withTitle: "v\(version) にアップデート", action: #selector(openUpdate), keyEquivalent: ""); item.target = self }
             menu.addItem(.separator()); let exit = menu.addItem(withTitle: "終了", action: #selector(quit), keyEquivalent: "q"); exit.target = self
             states[selected].statusItem?.menu = menu
             sender.performClick(nil)
@@ -132,4 +133,67 @@ extension UsageController {
         } catch { failure(error) }
         loginButton.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
+}
+
+
+private func versionParts(_ value: String) -> [String]? {
+    let pattern = #"^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"#
+    guard let regex = try? NSRegularExpression(pattern: pattern), let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)), match.range.length == value.utf16.count else { return nil }
+    let parts = (1...4).map { i -> String in guard let range = Range(match.range(at: i), in: value) else { return "" }; return String(value[range]) }
+    for part in parts[3].split(separator: ".") where part.count > 1 && part.first == "0" && part.allSatisfy({ $0.isASCII && $0.isNumber }) { return nil }
+    return parts
+}
+func compareUpdateVersions(_ a: String, _ b: String) -> Int? {
+    guard let x = versionParts(a), let y = versionParts(b) else { return nil }
+    func number(_ a: String, _ b: String) -> Int { if a.count != b.count { return a.count < b.count ? -1 : 1 }; return a == b ? 0 : (a.lexicographicallyPrecedes(b) ? -1 : 1) }
+    for i in 0..<3 { let n = number(x[i], y[i]); if n != 0 { return n } }
+    if x[3].isEmpty || y[3].isEmpty { return x[3].isEmpty == y[3].isEmpty ? 0 : (x[3].isEmpty ? 1 : -1) }
+    let p = x[3].split(separator: ".").map(String.init), q = y[3].split(separator: ".").map(String.init)
+    for i in 0..<min(p.count, q.count) {
+        let pn = p[i].allSatisfy { $0.isASCII && $0.isNumber }, qn = q[i].allSatisfy { $0.isASCII && $0.isNumber }
+        let n = pn && qn ? number(p[i], q[i]) : pn != qn ? (pn ? -1 : 1) : (p[i] == q[i] ? 0 : (p[i].lexicographicallyPrecedes(q[i]) ? -1 : 1))
+        if n != 0 { return n }
+    }
+    return p.count == q.count ? 0 : (p.count < q.count ? -1 : 1)
+}
+func selectUpdate(_ data: Data, current: String) -> String? {
+    guard versionParts(current) != nil, let releases = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return nil }
+    var best: String?
+    for case let release as [String: Any] in releases {
+        if release["draft"] as? Bool == true { continue }
+        guard let tag = release["tag_name"] as? String, compareUpdateVersions(tag, current).map({ $0 > 0 }) == true,
+              best == nil || compareUpdateVersions(tag, best!).map({ $0 > 0 }) == true else { continue }
+        best = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+    }
+    return best
+}
+func updatePage(_ version: String) -> URL? {
+    guard versionParts(version) != nil, !version.hasPrefix("v") else { return nil }
+    return URL(string: "https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v" + version)
+}
+private final class UpdateSessionDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+}
+extension UsageController {
+    func checkUpdate() {
+        guard !exiting, !updateChecking, let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, versionParts(current) != nil else { return }
+        updateChecking = true; lastUpdateCheck = Date()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false; configuration.httpCookieStorage = nil; configuration.urlCredentialStorage = nil; configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 15; configuration.timeoutIntervalForResource = 15
+        let session = URLSession(configuration: configuration, delegate: UpdateSessionDelegate(), delegateQueue: nil)
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/zeusu-sato/codex-usage-tray/releases?per_page=30")!)
+        request.httpMethod = "GET"; request.setValue("CodexUsageTray", forHTTPHeaderField: "User-Agent"); request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        session.dataTask(with: request) { [weak self] data, response, error in
+            let version: String?
+            if error == nil, let http = response as? HTTPURLResponse, http.statusCode == 200, let data = data, data.count <= 4 * 1024 * 1024 { version = selectUpdate(data, current: current) } else { version = nil }
+            DispatchQueue.main.async {
+                guard let self = self, !self.exiting else { return }
+                self.updateChecking = false; self.updateVersion = version
+                self.updateButton.title = version.map { "v\($0) にアップデート" } ?? ""; self.updateButton.isHidden = version == nil
+            }
+            session.finishTasksAndInvalidate()
+        }.resume()
+    }
+    @objc func openUpdate() { if let version = updateVersion, let url = updatePage(version) { NSWorkspace.shared.open(url) } }
 }
