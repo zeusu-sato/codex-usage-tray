@@ -9,7 +9,7 @@ extension UsageController {
             let menu = NSMenu()
             let open = menu.addItem(withTitle: states[selected].name + "の残量を開く", action: #selector(openFromMenu), keyEquivalent: ""); open.target = self
             let update = menu.addItem(withTitle: "更新", action: #selector(refreshClicked), keyEquivalent: ""); update.target = self
-            if let version = updateVersion { let item = menu.addItem(withTitle: "v\(version) ???????", action: #selector(openUpdate), keyEquivalent: ""); item.target = self }
+            if let version = updateVersion { let item = menu.addItem(withTitle: "v\(version) にアップデート", action: #selector(openUpdate), keyEquivalent: ""); item.target = self }
             menu.addItem(.separator()); let exit = menu.addItem(withTitle: "終了", action: #selector(quit), keyEquivalent: "q"); exit.target = self
             states[selected].statusItem?.menu = menu
             sender.performClick(nil)
@@ -190,7 +190,7 @@ extension UsageController {
             DispatchQueue.main.async {
                 guard let self = self, !self.exiting else { return }
                 self.updateChecking = false; self.updateVersion = version
-                self.updateButton.title = version.map { "v\($0) ???????" } ?? ""; self.updateButton.isHidden = version == nil
+                self.updateButton.title = version.map { "v\($0) にアップデート" } ?? ""; self.updateButton.isHidden = version == nil
             }
             session.finishTasksAndInvalidate()
         }.resume()
