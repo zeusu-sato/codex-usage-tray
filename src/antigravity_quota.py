@@ -1,8 +1,10 @@
 from datetime import datetime
 from pathlib import Path
 import re
+import math
 import secrets
 import subprocess
+import time
 
 import client_registry
 import quota_monitor as quota
@@ -52,6 +54,8 @@ def response(cache, now, folder=None):
         label = result["forecast"]["window_label"]
         result["forecast"]["window_label"] = "Gemini " + label
         result["tooltip"] = result["tooltip"].replace("(" + label + ")", "(Gemini " + label + ")")
+    if snapshot and not result["stale"]:
+        result["next_reset_at"] = min((w["resets_at"] for w in snapshot["windows"] + snapshot["other_windows"] if w["resets_at"] is not None and w["resets_at"] > now.timestamp()), default=None)
     result["scope"] = SCOPE
     if snapshot:
         lines = []
@@ -76,6 +80,7 @@ def response(cache, now, folder=None):
 
 
 def quota_command(folder, now):
+    started = time.monotonic()
     folder = Path(folder)
     with quota.quota_lock(folder):
         cache = {"schema_version": 2}
@@ -123,12 +128,13 @@ def quota_command(folder, now):
             workspace.mkdir(parents=True, exist_ok=True)
             from quota_support import agy_session
             payload = parse_screen(agy_session.capture_usage_screen(client["binary_path"], str(workspace)), bytes.fromhex(salt))
+            captured_at = now.timestamp() + time.monotonic() - started
             def windows(group):
                 result = []
                 for name, kind, duration in (("five_hour", "primary", 300), ("weekly", "secondary", 10080)):
                     entry = payload["groups"][group][name]
                     minutes = entry["refresh_minutes"]
-                    reset = None if minutes is None else round((now.timestamp() + minutes * 60) / 60) * 60
+                    reset = None if minutes is None else math.ceil(captured_at + (minutes + 1) * 60)
                     result.append({"kind": kind, "duration_mins": duration, "remaining_percent": entry["remaining_percent"], "resets_at": reset})
                 return result
             snapshot = {"windows": windows("gemini"), "other_windows": windows("claude_gpt"), "blocked": False, "credit": None}

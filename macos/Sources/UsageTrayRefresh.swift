@@ -16,7 +16,24 @@ extension UsageController {
             DispatchQueue.main.async {
                 guard !self.exiting, state.generation == generation else { return }
                 state.busy = false
-                if let quota = quota { state.quota = quota }
+                if let quota = quota {
+                    state.quota = quota
+                    state.resetTimer?.invalidate(); state.resetTimer = nil
+                    if let reset = quota["next_reset_at"] as? NSNumber, CFGetTypeID(reset) != CFBooleanGetTypeID() {
+                        let seconds = reset.doubleValue - Date().timeIntervalSince1970
+                        if seconds > 0 && seconds < 300 {
+                            state.resetTimer = Timer.scheduledTimer(withTimeInterval: max(31, seconds + 2), repeats: false) { [weak self, weak state] _ in
+                                guard let self = self, let state = state else { return }
+                                if state.busy {
+                                    state.resetTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak state] timer in
+                                        guard let self = self, let state = state, !self.exiting else { timer.invalidate(); return }
+                                        if !state.busy { timer.invalidate(); self.refresh(state, usage: true, monitor: false) }
+                                    }
+                                } else { self.refresh(state, usage: true, monitor: false) }
+                            }
+                        }
+                    }
+                }
                 if let version = version { state.monitor = version }
                 if let policy = policy { state.policy = policy }
                 if let failure = failure {

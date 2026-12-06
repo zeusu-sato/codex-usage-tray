@@ -32,6 +32,16 @@ class QuotaTests(unittest.TestCase):
             with patch('quota_support.agy_session.capture_usage_screen', side_effect=AssertionError):
                 self.assertTrue(quota.quota_command(folder, now + timedelta(seconds=1))['ok'])
 
+    def test_estimated_reset_includes_truncated_minute(self):
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', return_value=LINES):
+            now = datetime(2026, 11, 30, 7, 0, 42, 500000, tzinfo=timezone.utc)
+            result = quota.quota_command(folder, now)
+            state = json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))
+            reset = state['snapshot']['windows'][0]['resets_at']
+            self.assertGreaterEqual(reset, now.timestamp() + 141 * 60)
+            self.assertLess(reset, now.timestamp() + 141 * 60 + 1)
+            self.assertEqual(result['next_reset_at'], reset)
+
     def test_error_and_previous_value(self):
         session = types.SimpleNamespace(capture_usage_screen=lambda *a: LINES)
         with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', side_effect=lambda *a: session.capture_usage_screen(*a)):
