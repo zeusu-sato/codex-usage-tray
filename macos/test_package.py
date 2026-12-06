@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix='usage-tray-mac-') as temporary:
     fake_agy = fake_home / '.local/bin/agy'
     fake_agy.parent.mkdir(parents=True)
     fixture_agy = source.parent.parent / 'tests/antigravity/fake_agy.py'
-    fake_agy.write_text('#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.5.25; exit 0; fi\nexec /usr/bin/python3 ' + shlex.quote(str(fixture_agy)) + ' "$@"\n')
+    fake_agy.write_text('#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.5.25; exit 0; fi\nexec ' + shlex.quote(sys.executable) + ' ' + shlex.quote(str(fixture_agy)) + ' "$@"\n')
     fake_agy.chmod(0o755)
     agy_log = root / 'agy-input'
     agy = call('usage-check', 'antigravity', folder=root / 'agy-state',
