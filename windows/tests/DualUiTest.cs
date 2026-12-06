@@ -82,6 +82,21 @@ public static partial class DualUiTest {
             return String.Join(", ", busy.ToArray());
         });
     }
+    public static Task RetryAntigravity(DualUiSession session) {
+        return (Task)Invoke(session, delegate {
+            Form view = Views(session.Host)[2];
+            var timer = (System.Windows.Forms.Timer)Field(view, "retryTimer");
+            Require(timer.Enabled && timer.Interval == 45000, "Retry must be scheduled once after 45 seconds");
+            Require(view.Controls["UsageRemaining"].Text == "94%", "Previous Antigravity value must remain visible");
+            return view.GetType().GetMethod("CheckUsageAttemptAsync", Fields).Invoke(view, new object[] { true });
+        });
+    }
+    public static void VerifyNoAntigravityRetry(DualUiSession session) {
+        Invoke(session, delegate {
+            Require(!((System.Windows.Forms.Timer)Field(Views(session.Host)[2], "retryTimer")).Enabled, "Failed retry must not schedule another retry");
+            return null;
+        });
+    }
     public static void VerifyAntigravitySetup(DualUiSession session) {
         Invoke(session, delegate {
             Form view = Views(session.Host)[2];
