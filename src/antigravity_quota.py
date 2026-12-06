@@ -142,6 +142,7 @@ def quota_command(folder, now):
             cache.pop("error", None)
             cache.pop("error_detail", None)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, quota.QuotaError, subprocess.SubprocessError, ImportError) as error:
+            print("fixture exception type:", type(error).__name__, file=__import__("sys").stderr)
             code = "client_unavailable" if isinstance(error, client_registry.ClientError) else str(error) if isinstance(error, quota.QuotaError) else "unavailable"
             allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable"}
             code = code if code in allowed else "unavailable"
