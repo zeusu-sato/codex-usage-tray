@@ -196,6 +196,7 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
     from external_process import environment
     from quota_support.errors import QuotaError
 
+    deadline = time.monotonic() + max(0, timeout)
     os.makedirs(workspace, exist_ok=True)
     env = environment()
     env.update(AGY_CLI_DISABLE_AUTO_UPDATE="1", TERM="xterm-256color")
@@ -214,7 +215,6 @@ def _capture_usage_screen(argv, workspace, *, timeout=30.0):
         terminal.write(data)
 
     screen = _Screen(reply=send)
-    deadline = time.monotonic() + max(0, timeout)
     last = screen.lines()
     changed = time.monotonic()
 

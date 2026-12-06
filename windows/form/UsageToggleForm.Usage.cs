@@ -26,15 +26,24 @@ internal sealed partial class UsageToggleForm
         refreshUsage.Enabled = available;
     }
 
-    private async Task CheckUsageAsync()
+    private Task CheckUsageAsync() { return CheckUsageAttemptAsync(false); }
+
+    private async Task CheckUsageAttemptAsync(bool retry)
     {
         if (usageBusy || clientSwitching || IsDisposed || exiting) return;
+        retryTimer.Stop();
         usageBusy = true;
         UpdateRefreshButtons();
         try
         {
             UsageReply reply = await Task.Run(() => ReadUsageReply(CallBackend("usage-check")));
             if (IsDisposed || exiting) return;
+            bool failed = !reply.Ok || reply.Stale || reply.Blocked || !reply.RemainingPercent.HasValue;
+            if (provider == "antigravity" && failed && !retry)
+            {
+                retryTimer.Interval = 45000; retryTimer.Start();
+                if (lastUsageDetail != null) return;
+            }
             resetTimer.Stop();
             if (reply.NextResetAt.HasValue)
             {
@@ -76,6 +85,11 @@ internal sealed partial class UsageToggleForm
         catch (Exception error)
         {
             if (IsDisposed || exiting) return;
+            if (provider == "antigravity" && !retry)
+            {
+                retryTimer.Interval = 45000; retryTimer.Start();
+                if (lastUsageDetail != null) return;
+            }
             usageValue.Text = "?";
             usageValue.ForeColor = UsageColor(null);
             usageTitle.Text = "Usage 未確認";

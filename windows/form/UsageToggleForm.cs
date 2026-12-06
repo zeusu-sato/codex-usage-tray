@@ -49,6 +49,7 @@ internal sealed partial class UsageToggleForm : Form
     private readonly System.Windows.Forms.Timer monitorTimer;
     private readonly System.Windows.Forms.Timer usageTimer;
     private readonly System.Windows.Forms.Timer resetTimer;
+    private readonly System.Windows.Forms.Timer retryTimer;
     private readonly EventWaitHandle showWindowEvent;
     private readonly object backendLock = new object();
     private readonly object usageLock = new object();

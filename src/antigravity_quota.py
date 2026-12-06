@@ -22,6 +22,7 @@ REASONS = {
     "incompatible_screen": "Antigravity CLI の画面が対応形式と一致しません。続く場合はアプリの更新が必要です。",
     "usage_screen_missing": "Antigravity CLI の画面が対応形式と一致しません。続く場合はアプリの更新が必要です。",
 }
+EXCEPTION_CLASSES = {"RuntimeError", "AssertionError", "NotImplementedError"}
 DETAILS = {"account_format", "duplicate_group", "duplicate_limit", "percent_format",
            "duplicate_refresh", "refresh_format", "refresh_range", "missing_account",
            "missing_group", "missing_limit", "missing_entry"}
@@ -79,8 +80,8 @@ def response(cache, now, folder=None):
     return result
 
 
-def quota_command(folder, now):
-    started = time.monotonic()
+def quota_command(folder, now, started=None):
+    started = time.monotonic() if started is None else started
     folder = Path(folder)
     with quota.quota_lock(folder):
         cache = {"schema_version": 2}
@@ -89,7 +90,7 @@ def quota_command(folder, now):
             if existing.get("schema_version") == 2:
                 response(existing, now)
                 cache = existing
-            allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable", "unavailable"}
+            allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable", "unavailable", "unexpected"}
             failures = cache.get("failures")
             cleaned = []
             if isinstance(failures, list):
@@ -102,19 +103,23 @@ def quota_command(folder, now):
                             continue
                     except (TypeError, ValueError):
                         continue
-                    if not isinstance(item["error"], str) or item["error"] not in allowed or (item["detail"] is not None and (not isinstance(item["detail"], str) or item["detail"] not in DETAILS)):
+                    if not isinstance(item["error"], str) or item["error"] not in allowed or (item["detail"] is not None and (not isinstance(item["detail"], str) or item["detail"] not in (EXCEPTION_CLASSES if item["error"] == "unexpected" else DETAILS))):
                         continue
                     cleaned.append(item)
             if "failures" in cache:
                 cache["failures"] = cleaned
-            client = client_registry.current_identity(folder)
-            source = client_registry.fingerprint(client)
-            if cache.get("source") != source:
-                cache = {"schema_version": 2, "failures": cache.get("failures", [])}
             attempted = datetime.fromisoformat(cache["attempted_at"]) if cache.get("attempted_at") else None
             if attempted and attempted.tzinfo and 0 <= (now - attempted).total_seconds() < quota.MIN_REFRESH_SECONDS:
                 return response(cache, now, folder)
-            cache.update(source=source, attempted_at=now.isoformat(), last_ok=False)
+            cache.update(attempted_at=now.isoformat(), last_ok=False)
+            write_json(folder / "quota-state.json", cache)
+            if 30 - (time.monotonic() - started) < 8:
+                raise quota.QuotaError("timeout")
+            client = client_registry.current_identity(folder)
+            source = client_registry.fingerprint(client)
+            if cache.get("source") != source:
+                cache = {"schema_version": 2, "failures": cache.get("failures", []), "attempted_at": now.isoformat(), "last_ok": False}
+            cache["source"] = source
             salt = cache.get("scope_salt")
             try:
                 if not isinstance(salt, str) or len(bytes.fromhex(salt)) != 32:
@@ -127,7 +132,10 @@ def quota_command(folder, now):
             workspace = folder / "agy-workspace"
             workspace.mkdir(parents=True, exist_ok=True)
             from quota_support import agy_session
-            payload = parse_screen(agy_session.capture_usage_screen(client["binary_path"], str(workspace)), bytes.fromhex(salt))
+            remaining = 30 - (time.monotonic() - started)
+            if remaining < 3:
+                raise quota.QuotaError("timeout")
+            payload = parse_screen(agy_session.capture_usage_screen(client["binary_path"], str(workspace), timeout=remaining), bytes.fromhex(salt))
             captured_at = now.timestamp() + time.monotonic() - started
             def windows(group):
                 result = []
@@ -147,14 +155,14 @@ def quota_command(folder, now):
             cache.update(snapshot=snapshot, account_scope=scope, fetched_at=now.isoformat(), last_ok=True)
             cache.pop("error", None)
             cache.pop("error_detail", None)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, quota.QuotaError, subprocess.SubprocessError, ImportError) as error:
-            code = "client_unavailable" if isinstance(error, client_registry.ClientError) else str(error) if isinstance(error, quota.QuotaError) else "unavailable"
-            allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable"}
+        except Exception as error:
+            code = "client_unavailable" if isinstance(error, client_registry.ClientError) else str(error) if isinstance(error, quota.QuotaError) else "unavailable" if isinstance(error, (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, subprocess.SubprocessError, ImportError)) else "unexpected"
+            allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable", "unexpected"}
             code = code if code in allowed else "unavailable"
-            detail = error.detail if isinstance(error, quota.QuotaError) and isinstance(error.detail, str) and error.detail in DETAILS and code == "incompatible_screen" else None
+            detail = error.detail if isinstance(error, quota.QuotaError) and isinstance(error.detail, str) and error.detail in DETAILS and code == "incompatible_screen" else type(error).__name__ if code == "unexpected" and type(error).__module__ == "builtins" and type(error).__name__ in EXCEPTION_CLASSES else None
             cache.update(attempted_at=now.isoformat(), last_ok=False, error=code)
             cache.pop("error_detail", None)
-            if detail:
+            if detail and code == "incompatible_screen":
                 cache["error_detail"] = detail
             failures = cache.get("failures")
             if not isinstance(failures, list):

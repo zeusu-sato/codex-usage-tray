@@ -15,6 +15,32 @@ LINES = ["Account: user@example.invalid", "GEMINI MODELS", "Weekly Limit Remaini
 IDENTITY = {"client_id": "cli-path", "cli_version": "1.5.20", "extension_version": "standalone", "binary_path": "agy", "binary_size": 1, "binary_mtime_ns": 1}
 
 class QuotaTests(unittest.TestCase):
+    def test_budget_and_attempt_are_recorded_before_capture(self):
+        now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen') as capture:
+            def check(*args, **kwargs):
+                self.assertEqual(json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))['attempted_at'], now.isoformat())
+                self.assertLessEqual(kwargs['timeout'], 30)
+                return LINES
+            capture.side_effect = check
+            quota.quota_command(folder, now)
+            capture.assert_called_once()
+            capture.reset_mock()
+            quota.quota_command(folder, now + timedelta(minutes=6), started=quota.time.monotonic() - 29)
+            capture.assert_not_called()
+            state = json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))
+            self.assertEqual(state['failures'][-1]['error'], 'timeout')
+            self.assertIsNotNone(state['snapshot'])
+
+    def test_unexpected_error_does_not_save_message(self):
+        now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', side_effect=RuntimeError('user@example.invalid')):
+            quota.quota_command(folder, now)
+            saved = Path(folder, 'quota-state.json').read_text(encoding='utf-8')
+            self.assertNotIn('user@example.invalid', saved)
+            self.assertEqual(json.loads(saved)['failures'][-1]['error'], 'unexpected')
+            self.assertEqual(json.loads(saved)['failures'][-1]['detail'], 'RuntimeError')
+
     def test_capture_cache_and_private_data(self):
         with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', return_value=LINES):
             now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
@@ -43,11 +69,11 @@ class QuotaTests(unittest.TestCase):
             self.assertEqual(result['next_reset_at'], reset)
 
     def test_error_and_previous_value(self):
-        session = types.SimpleNamespace(capture_usage_screen=lambda *a: LINES)
-        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', side_effect=lambda *a: session.capture_usage_screen(*a)):
+        session = types.SimpleNamespace(capture_usage_screen=lambda *a, **kw: LINES)
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', side_effect=lambda *a, **kw: session.capture_usage_screen(*a, **kw)):
             now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
             quota.quota_command(folder, now)
-            def fail(*args):
+            def fail(*args, **kwargs):
                 raise QuotaError('not_logged_in')
             session.capture_usage_screen = fail
             result = quota.quota_command(folder, now + timedelta(minutes=6))

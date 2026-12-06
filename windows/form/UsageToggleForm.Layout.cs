@@ -247,6 +247,10 @@ internal sealed partial class UsageToggleForm
         usageTimer.Interval = 5 * 60 * 1000;
         usageTimer.Tick += async delegate { await CheckUsageAsync(); };
 
+        retryTimer = new System.Windows.Forms.Timer();
+        retryTimer.Interval = 45000;
+        retryTimer.Tick += async delegate { retryTimer.Stop(); if (usageBusy || clientSwitching) { retryTimer.Interval = 1000; retryTimer.Start(); } else await CheckUsageAttemptAsync(true); };
+
         resetTimer = new System.Windows.Forms.Timer();
         resetTimer.Tick += async delegate { resetTimer.Stop(); if (usageBusy || clientSwitching) { resetTimer.Interval = 1000; resetTimer.Start(); } else await CheckUsageAsync(); };
 
