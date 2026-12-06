@@ -85,7 +85,8 @@ with tempfile.TemporaryDirectory(prefix='usage-tray-mac-') as temporary:
     agy_log = root / 'agy-input'
     agy = call('usage-check', 'antigravity', folder=root / 'agy-state',
                custom_env={**env, 'FAKE_AGY_MODE': 'ok', 'FAKE_AGY_LOG': str(agy_log)})
-    assert agy['ok'], agy
+    agy_cache = json.loads((root / 'agy-state/providers/antigravity/quota-state.json').read_text())
+    assert agy['ok'], (agy_cache.get('error'), agy_cache.get('error_detail'), agy_log.exists())
     assert b'/usage' in agy_log.read_bytes()
     messages = [json.loads(line) for line in capture.read_text().splitlines()]
     assert [m['method'] for m in messages if 'method' in m] == ['initialize', 'initialized', 'account/rateLimits/read']
