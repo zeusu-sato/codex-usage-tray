@@ -10,7 +10,7 @@ extension UsageController {
             let menu = NSMenu()
             let open = menu.addItem(withTitle: states[selected].name + "の残量を開く", action: #selector(openFromMenu), keyEquivalent: ""); open.target = self
             let update = menu.addItem(withTitle: "更新", action: #selector(refreshClicked), keyEquivalent: ""); update.target = self
-            if let version = updateVersion { let item = menu.addItem(withTitle: "v\(version) にアップデート", action: #selector(openUpdate), keyEquivalent: ""); item.target = self }
+            if let version = updateVersion { let item = menu.addItem(withTitle: updateInstalling ? "ダウンロード中…" : "v\(version) にアップデート", action: #selector(openUpdate), keyEquivalent: ""); item.target = self; item.isEnabled = !updateInstalling }
             menu.addItem(.separator()); let exit = menu.addItem(withTitle: "終了", action: #selector(quit), keyEquivalent: "q"); exit.target = self
             states[selected].statusItem?.menu = menu
             sender.performClick(nil)
@@ -198,11 +198,11 @@ extension UsageController {
     }
     @objc func openUpdate() {
         guard !updateInstalling, let version = updateVersion, let page = updatePage(version) else { return }
-        updateInstalling = true; updateButton.title = "???????..."; updateButton.isEnabled = false
+        updateInstalling = true; updateButton.title = "ダウンロード中…"; updateButton.isEnabled = false
         DispatchQueue.global(qos: .utility).async {
             let result = Result { try installUpdate(version: version) }
             DispatchQueue.main.async {
-                self.updateInstalling = false; self.updateButton.isEnabled = true; self.updateButton.title = "v\(version) ???????"
+                self.updateInstalling = false; self.updateButton.isEnabled = true; self.updateButton.title = "v\(version) にアップデート"
                 switch result { case .success: NSApp.terminate(nil); case .failure: NSWorkspace.shared.open(page) }
             }
         }
