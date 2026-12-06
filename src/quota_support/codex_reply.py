@@ -260,5 +260,5 @@ def reply(cache, now):
     return {"ok": not stale, "stale": stale, "title": title, "detail": "\n".join(details),
             "note": stale_note(bool(rows)) if stale else "",
             "checked_label": checked, "tooltip": tooltip[:63], "remaining_percent": None if stale or blocked else remaining,
-            "windows": rows, "blocked": blocked, "forecast": forecast, "credit": credit}
+            "windows": rows, "next_reset_at": min((w["resets_at"] for w in snapshot["windows"] if w["resets_at"] is not None and w["resets_at"] > now.timestamp()), default=None) if snapshot and not stale else None, "blocked": blocked, "forecast": forecast, "credit": credit}
 

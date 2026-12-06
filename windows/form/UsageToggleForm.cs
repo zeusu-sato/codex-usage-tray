@@ -48,6 +48,7 @@ internal sealed partial class UsageToggleForm : Form
     private readonly ToolStripMenuItem startupMenu;
     private readonly System.Windows.Forms.Timer monitorTimer;
     private readonly System.Windows.Forms.Timer usageTimer;
+    private readonly System.Windows.Forms.Timer resetTimer;
     private readonly EventWaitHandle showWindowEvent;
     private readonly object backendLock = new object();
     private readonly object usageLock = new object();

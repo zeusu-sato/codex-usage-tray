@@ -67,6 +67,16 @@ try {
     Refresh-Quota $window
     if ($window.Controls['UsageRemaining'].Text -ne '?') { throw 'Unknown quota displayed as a number' }
     if ([PublicUiTest]::Field($window, 'usageTimer').Interval -ne 300000 -or [PublicUiTest]::Field($window, 'monitorTimer').Interval -ne 900000) { throw 'Polling intervals changed' }
+    $resetAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 5
+    Write-Fixture $data @{ remaining = 98; next_reset_at = $resetAt }
+    Refresh-Quota $window
+    $resetTimer = [PublicUiTest]::Field($window, 'resetTimer')
+    if (-not $resetTimer.Enabled -or $resetTimer.Interval -lt 30000) { throw 'Reset refresh was not scheduled after the backend throttle' }
+    Write-Fixture $data @{ remaining = 87 }
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($window.Controls['UsageRemaining'].Text -ne '87%' -and $watch.ElapsedMilliseconds -lt 40000) { Start-Sleep -Milliseconds 100 }
+    if ($window.Controls['UsageRemaining'].Text -ne '87%') { throw 'Reset refresh did not run' }
+    if ($resetTimer.Enabled) { throw 'Reset refresh was not one-shot' }
     Write-Fixture $data @{ remaining = 98 }
     Refresh-Quota $window
     [PublicUiTest]::Screenshot($window, (Join-Path $testRoot 'public-first-run.png'))

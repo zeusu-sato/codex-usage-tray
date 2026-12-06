@@ -88,7 +88,7 @@ internal static class FixtureBackend
                     title = credit != null ? creditTitle : config.ContainsKey("title") ? Value(config, "title", "") : stale || percent == null ? "Usage 未確認" : Flag(config, "blocked") ? "利用制限が通知されています" : "Usage 残り " + percent + "%",
                     detail = (credit != null ? creditSummary + "\n" : "") + (stale ? "前回の記録です。" : "") + "週間枠のリセット: 09/15 15:29 JST",
                     note = Value(config, "note", stale ? "5分ごとに再確認します。" : ""), checked_label = "最終取得: テスト時刻", tooltip = credit != null ? "Codex " + creditTitle + " / " + creditSummary + " / 12:34取得" : stale ? "Codex Usage 未確認" : "Codex 残り" + percent + "% / 09/15 15:29 JST",
-                    scope = Value(config, "scope", ""), windows = new object[0] };
+                    next_reset_at = config.ContainsKey("next_reset_at") ? config["next_reset_at"] : null, scope = Value(config, "scope", ""), windows = new object[0] };
                 break;
             case "review-status":
             case "review-decide":

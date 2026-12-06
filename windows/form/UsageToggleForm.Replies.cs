@@ -78,6 +78,12 @@ internal sealed partial class UsageToggleForm
                 if (!(blocked is bool)) throw new FormatException();
                 reply.Blocked = (bool)blocked;
             }
+            object reset;
+            if (data.TryGetValue("next_reset_at", out reset) && (reset is int || reset is long || reset is double || reset is decimal))
+            {
+                double value = Convert.ToDouble(reset, CultureInfo.InvariantCulture);
+                if (!Double.IsNaN(value) && !Double.IsInfinity(value)) reply.NextResetAt = value;
+            }
             reply.Forecast = ReadForecastReply(data);
             reply.Credit = ReadCreditReply(data);
             object remaining;
@@ -219,6 +225,7 @@ internal sealed partial class UsageToggleForm
         public string Tooltip;
         public string Scope;
         public double? RemainingPercent;
+        public double? NextResetAt;
     }
 
     private sealed class CreditReply

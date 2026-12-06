@@ -247,6 +247,9 @@ internal sealed partial class UsageToggleForm
         usageTimer.Interval = 5 * 60 * 1000;
         usageTimer.Tick += async delegate { await CheckUsageAsync(); };
 
+        resetTimer = new System.Windows.Forms.Timer();
+        resetTimer.Tick += async delegate { resetTimer.Stop(); if (usageBusy || clientSwitching) { resetTimer.Interval = 1000; resetTimer.Start(); } else await CheckUsageAsync(); };
+
         Controls.AddRange(new Control[] { header, usageValue, refreshUsage, usageTitle, usageDetail, usageForecast,
             usageChecked, mitigationHeading, summary, toggle, detail, expiry, reviewButton, reportButton, reviewFeedback, monitorStatus });
         if(provider=="antigravity") {
