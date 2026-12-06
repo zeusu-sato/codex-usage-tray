@@ -157,6 +157,8 @@ def quota_command(folder, now, started=None):
             cache.pop("error_detail", None)
         except Exception as error:
             code = "client_unavailable" if isinstance(error, client_registry.ClientError) else str(error) if isinstance(error, quota.QuotaError) else "unavailable" if isinstance(error, (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, subprocess.SubprocessError, ImportError)) else "unexpected"
+            if code == "usage_screen_missing" and time.monotonic() - started >= 30:
+                code = "timeout"
             allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable", "unexpected"}
             code = code if code in allowed else "unavailable"
             detail = error.detail if isinstance(error, quota.QuotaError) and isinstance(error.detail, str) and error.detail in DETAILS and code == "incompatible_screen" else type(error).__name__ if code == "unexpected" and type(error).__module__ == "builtins" and type(error).__name__ in EXCEPTION_CLASSES else None
