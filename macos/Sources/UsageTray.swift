@@ -40,6 +40,7 @@ final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var updateVersion: String?
     var lastUpdateCheck: Date?
     var updateChecking = false
+    var updateInstalling = false
     let updateButton = NSButton(title: "", target: nil, action: nil)
     let backend: BackendCalling
     let states = [ProviderState("codex"), ProviderState("claude"), ProviderState("antigravity")]
