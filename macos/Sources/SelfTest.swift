@@ -6,6 +6,7 @@ final class FixtureBackend: BackendCalling {
     var enabled: [String: Bool] = [:]
     var resetAt: Double?
     var failAntigravity = false
+    var throwAntigravity = false
     var delayedCommand = ""
     var gate: DispatchSemaphore?
     let lock = NSLock()
@@ -14,6 +15,7 @@ final class FixtureBackend: BackendCalling {
         let pause = command == delayedCommand ? gate : nil; lock.unlock()
         if let pause = pause, pause.wait(timeout: .now() + 5) != .success { throw TrayError.message("Fixture gate timed out") }
         lock.lock(); defer { lock.unlock() }
+        if command == "usage-check" && provider == "antigravity" && throwAntigravity { throw TrayError.message("fixture failure") }
         if command == "usage-check" && provider == "antigravity" && failAntigravity { return ["ok": false, "stale": true] }
         switch command {
         case "usage-check": return ["next_reset_at": resetAt as Any, "ok": true, "stale": false, "blocked": false, "remaining_percent": provider == "codex" ? 68 : 24,
@@ -114,16 +116,18 @@ func runSelfTests(output: URL) throws {
     fixture.lock.lock(); let antiCalls = fixture.calls.filter { $0.hasSuffix(":antigravity") }; fixture.lock.unlock()
     try require(!antiCalls.isEmpty && antiCalls.allSatisfy { $0 == "usage-check:antigravity" }, "Antigravity only requests usage")
     let retryState = controller.states[2]
-    fixture.lock.lock(); fixture.failAntigravity = true; fixture.lock.unlock()
+    fixture.lock.lock(); fixture.throwAntigravity = true; fixture.lock.unlock()
     controller.refresh(retryState, usage: true, monitor: false)
     try spinUntil { !retryState.busy }
     try require(retryState.remaining == 24 && retryState.retryTimer != nil, "Failed Antigravity refresh preserves the previous value and schedules a retry")
+    try require(retryState.feedback.isEmpty, "Preserved value does not display the failure")
     guard let retryTimer = retryState.retryTimer else { throw TrayError.message("Retry timer missing") }
     try require(retryTimer.fireDate.timeIntervalSinceNow >= 44, "Retry waits 45 seconds")
     retryTimer.fire()
     try spinUntil { !retryState.busy }
+    try require(!retryState.feedback.isEmpty, "Failed retry displays the failure")
     try require(retryState.remaining == nil && retryState.retryTimer == nil, "Failed retry clears the value and does not schedule another retry")
-    fixture.lock.lock(); fixture.failAntigravity = false; fixture.lock.unlock()
+    fixture.lock.lock(); fixture.throwAntigravity = false; fixture.lock.unlock()
     controller.refresh(retryState, usage: true, monitor: false)
     try spinUntil { !retryState.busy }
     controller.selector.selectedSegment = 2; controller.providerChanged(controller.selector)

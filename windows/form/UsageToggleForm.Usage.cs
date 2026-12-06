@@ -39,6 +39,7 @@ internal sealed partial class UsageToggleForm
             UsageReply reply = await Task.Run(() => ReadUsageReply(CallBackend("usage-check")));
             if (IsDisposed || exiting) return;
             bool failed = !reply.Ok || reply.Stale || reply.Blocked || !reply.RemainingPercent.HasValue;
+            if (!failed) retryTimer.Stop();
             if (provider == "antigravity" && failed && !retry)
             {
                 retryTimer.Interval = 45000; retryTimer.Start();

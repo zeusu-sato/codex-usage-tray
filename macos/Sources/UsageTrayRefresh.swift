@@ -54,7 +54,7 @@ extension UsageController {
                     if usage && !preserve { state.quota = ["ok": false, "title": "Usage 未確認", "detail": "", "note": failure + "\n5分ごとに再確認します。"] }
                     if monitor { state.monitor = ["ok": false, "title": "バージョンは未確認です", "detail": failure] }
                     state.policy = ["enabled": false, "can_enable": false, "title": "状態を確認できません", "detail": failure]
-                    state.feedback = failure
+                    if !preserve { state.feedback = failure }
                 }
                 self.renderIcon(state); self.render()
                 if version?.flag("alert") == true { self.offerReview(state, manual: false) }
