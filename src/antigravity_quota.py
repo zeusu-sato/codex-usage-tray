@@ -4,6 +4,7 @@ import re
 import math
 import secrets
 import subprocess
+import time
 
 import client_registry
 import quota_monitor as quota
@@ -79,6 +80,7 @@ def response(cache, now, folder=None):
 
 
 def quota_command(folder, now):
+    started = time.monotonic()
     folder = Path(folder)
     with quota.quota_lock(folder):
         cache = {"schema_version": 2}
@@ -126,12 +128,13 @@ def quota_command(folder, now):
             workspace.mkdir(parents=True, exist_ok=True)
             from quota_support import agy_session
             payload = parse_screen(agy_session.capture_usage_screen(client["binary_path"], str(workspace)), bytes.fromhex(salt))
+            captured_at = now.timestamp() + time.monotonic() - started
             def windows(group):
                 result = []
                 for name, kind, duration in (("five_hour", "primary", 300), ("weekly", "secondary", 10080)):
                     entry = payload["groups"][group][name]
                     minutes = entry["refresh_minutes"]
-                    reset = None if minutes is None else math.ceil(now.timestamp() + (minutes + 1) * 60)
+                    reset = None if minutes is None else math.ceil(captured_at + (minutes + 1) * 60)
                     result.append({"kind": kind, "duration_mins": duration, "remaining_percent": entry["remaining_percent"], "resets_at": reset})
                 return result
             snapshot = {"windows": windows("gemini"), "other_windows": windows("claude_gpt"), "blocked": False, "credit": None}
