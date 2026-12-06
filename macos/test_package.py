@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,16 @@ with tempfile.TemporaryDirectory(prefix='usage-tray-mac-') as temporary:
         before = capture.read_bytes()
         call('usage-check', provider)
         assert capture.read_bytes() == before, 'Throttled read started another client'
+    fake_agy = fake_home / '.local/bin/agy'
+    fake_agy.parent.mkdir(parents=True)
+    fixture_agy = source.parent.parent / 'tests/antigravity/fake_agy.py'
+    fake_agy.write_text('#!/bin/sh\nexec /usr/bin/python3 ' + shlex.quote(str(fixture_agy)) + ' "$@"\n')
+    fake_agy.chmod(0o755)
+    agy_log = root / 'agy-input'
+    agy = call('usage-check', 'antigravity', folder=root / 'agy-state',
+               custom_env={**env, 'FAKE_AGY_MODE': 'ok', 'FAKE_AGY_LOG': str(agy_log)})
+    assert agy['ok'], agy
+    assert b'/usage' in agy_log.read_bytes()
     messages = [json.loads(line) for line in capture.read_text().splitlines()]
     assert [m['method'] for m in messages if 'method' in m] == ['initialize', 'initialized', 'account/rateLimits/read']
     controls = [m for m in messages if 'request' in m]
