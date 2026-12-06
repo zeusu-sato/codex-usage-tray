@@ -15,9 +15,6 @@ def _kill_metadata_group(process, group):
     except ProcessLookupError:
         pass
     except PermissionError as error:
-        if os.environ.get('FAKE_AGY_MODE'):
-            print('fixture group state:', process.pid, process.poll(), os.getpgrp(), file=sys.stderr)
-            subprocess.run(['/bin/ps', '-o', 'pid,ppid,pgid,sid,state', '-p', str(process.pid)], stdout=sys.stderr, stderr=subprocess.DEVNULL)
         # Darwin excludes zombies from killpg's eligible targets and returns
         # EPERM while a leader is exiting, before waitpid can reap it. Allow a
         # short bounded wait for our child, then suppress that error only if its

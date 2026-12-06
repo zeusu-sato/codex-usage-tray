@@ -121,6 +121,9 @@ class PosixPtyProcess:
         if self._terminated or self._closed:
             return
         from quota_support.process_group import _kill_metadata_group
+        if self._master is not None:
+            os.close(self._master)
+            self._master = None
         try:
             _kill_metadata_group(self._process, self._process.pid)
         finally:
@@ -134,7 +137,9 @@ class PosixPtyProcess:
             self.terminate_tree()
         finally:
             self._closed = True
-            os.close(self._master)
+            if self._master is not None:
+                os.close(self._master)
+                self._master = None
             try:
                 self._process.wait(timeout=1.0)
             except subprocess.TimeoutExpired:
