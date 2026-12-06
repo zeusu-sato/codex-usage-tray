@@ -4,6 +4,7 @@ import CryptoKit
 final class FixtureBackend: BackendCalling {
     var calls: [String] = []
     var enabled: [String: Bool] = [:]
+    var resetAt: Double?
     var delayedCommand = ""
     var gate: DispatchSemaphore?
     let lock = NSLock()
@@ -13,7 +14,7 @@ final class FixtureBackend: BackendCalling {
         if let pause = pause, pause.wait(timeout: .now() + 5) != .success { throw TrayError.message("Fixture gate timed out") }
         lock.lock(); defer { lock.unlock() }
         switch command {
-        case "usage-check": return ["ok": true, "stale": false, "blocked": false, "remaining_percent": provider == "codex" ? 68 : 24,
+        case "usage-check": return ["next_reset_at": resetAt as Any, "ok": true, "stale": false, "blocked": false, "remaining_percent": provider == "codex" ? 68 : 24,
             "title": "Usage 残り " + (provider == "codex" ? "68%" : "24%"), "detail": "Weekly: 残り" + (provider == "codex" ? "68%" : "24%") + " · リセット 09/15 15:29 JST\nテスト用データです。",
             "checked_label": "最終取得: Demo", "tooltip": provider + " Demo quota",
             "forecast": ["status": provider == "codex" ? "comfortable" : "tight", "title": provider == "codex" ? "余裕あり" : "ペース注意",
@@ -98,6 +99,16 @@ func runSelfTests(output: URL) throws {
     try require(controller.states.enumerated().allSatisfy { $0.element.statusItem?.button?.tag == $0.offset }, "Provider tray targets")
     controller.refreshAll(usage: true, monitor: true)
     try spinUntil { controller.states.allSatisfy { !$0.busy && !$0.quota.isEmpty } }
+    fixture.lock.lock(); fixture.resetAt = Date().timeIntervalSince1970 + 5; fixture.lock.unlock()
+    let beforeReset = fixture.count("usage-check")
+    controller.refresh(controller.states[0], usage: true, monitor: false)
+    try spinUntil { !controller.states[0].busy }
+    guard let resetTimer = controller.states[0].resetTimer else { throw TrayError.message("Reset timer missing") }
+    try require(resetTimer.timeInterval >= 30, "Reset timer respects refresh throttle")
+    fixture.lock.lock(); fixture.resetAt = nil; fixture.lock.unlock()
+    resetTimer.fire()
+    try spinUntil { fixture.count("usage-check") >= beforeReset + 2 && !controller.states[0].busy }
+    try require(controller.states[0].resetTimer == nil, "Reset refresh is one-shot")
     fixture.lock.lock(); let antiCalls = fixture.calls.filter { $0.hasSuffix(":antigravity") }; fixture.lock.unlock()
     try require(!antiCalls.isEmpty && antiCalls.allSatisfy { $0 == "usage-check:antigravity" }, "Antigravity only requests usage")
     controller.selector.selectedSegment = 2; controller.providerChanged(controller.selector)
