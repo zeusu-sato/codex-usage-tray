@@ -1,3 +1,17 @@
+# v0.6.7 — Antigravity の取得失敗への対策
+
+- Antigravity の読み取りに時間がかかったとき、記録が残らないまま「?」が表示されることがある問題を修正しました。トレイが残量の確認を待つ時間を 60 秒に延ばしました。従来は Windows が 30 秒、Mac が 35 秒でした。
+- Antigravity の読み取りは、確認の開始からおよそ 30 秒で完了するようにしました。時間切れになった場合も、トレイが待つのをやめる前に記録されます。
+- 確認を始めた時刻を agy の起動前に保存し、想定外のエラーはエラーの種類だけを記録するようにしました。画面の文字、エラーメッセージ、アカウントの情報は保存しません。
+- 読み取りに失敗したときは、5 分後を待たずに 45 秒後に一度だけ再試行します。再試行が完了するまでは前回の値を表示します。
+
+English:
+
+- Antigravity: fixed an issue where a slow read could leave the tray showing "?" with no record of what happened. The tray now waits up to 60 seconds for a usage check, up from 30 seconds on Windows and 35 seconds on Mac.
+- Antigravity: the read now finishes within about 30 seconds of the check starting, so a timeout is recorded before the tray stops waiting.
+- Antigravity: the start time of each check is saved before agy is launched, and unexpected errors are recorded by error type only. Screen text, error messages and account details are not stored.
+- Antigravity: after a failed read, the tray retries once 45 seconds later instead of waiting 5 minutes, and keeps showing the previous value until the retry finishes.
+
 # v0.6.6
 
 残量のリセット直後に「?」が表示される問題を修正しました。

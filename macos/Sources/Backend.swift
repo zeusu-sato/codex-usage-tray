@@ -102,7 +102,7 @@ final class Backend: BackendCalling {
             child.stop()
             DispatchQueue.global().asyncAfter(deadline: .now() + self.terminationGrace) { child.stop(force: true) }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + (timeoutSeconds ?? (command == "usage-check" ? 35 : 12)), execute: timeout)
+        DispatchQueue.global().asyncAfter(deadline: .now() + (timeoutSeconds ?? (command == "usage-check" ? 60 : 12)), execute: timeout)
         defer {
             timeout.cancel(); try? child.output.close()
             childrenLock.lock(); children.removeValue(forKey: child.pid); childrenLock.unlock()

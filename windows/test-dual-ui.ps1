@@ -37,11 +37,23 @@ try{
  $task=[DualUiTest]::RefreshCredit($session,2)
  if(-not $task.Wait(12000)){throw 'Antigravity refresh timed out'}
  $null=$task.GetAwaiter().GetResult()
+ $task=[DualUiTest]::RetryAntigravity($session)
+ if(-not $task.Wait(12000)){throw 'Antigravity retry timed out'}
+ $null=$task.GetAwaiter().GetResult()
+ [DualUiTest]::VerifyNoAntigravityRetry($session)
  [DualUiTest]::VerifyAntigravitySetup($session)
  [IO.File]::WriteAllText($antiPath,(@{remaining=94.24;forecast=$forecast}|ConvertTo-Json -Depth 5),$encoding)
  $task=[DualUiTest]::RefreshCredit($session,2)
  if(-not $task.Wait(12000)){throw 'Antigravity refresh timed out'}
  $null=$task.GetAwaiter().GetResult()
+ $task=[DualUiTest]::RefreshWithPendingRetry($session)
+ if(-not $task.Wait(12000)){throw 'Antigravity refresh timed out'}
+ $null=$task.GetAwaiter().GetResult()
+ [DualUiTest]::VerifyNoAntigravityRetry($session)
+ $task=[DualUiTest]::SwitchClientWithPendingRetry($session)
+ if(-not $task.Wait(12000)){throw 'Client switch timed out'}
+ $null=$task.GetAwaiter().GetResult()
+ Wait-DualIdle $session
  if(-not $CaptureDemo){
  $task=[DualUiTest]::EnableClaude($session)
  if(-not $task.Wait(12000)){throw 'Toggle operation timed out'}

@@ -72,6 +72,7 @@ internal sealed partial class UsageToggleForm
     {
         if(clientSwitching)return false;
         clientSwitching=true;
+        retryTimer.Stop();
         UpdateReviewControls();
         UpdateRefreshButtons();
         try
@@ -82,6 +83,7 @@ internal sealed partial class UsageToggleForm
                 if(IsDisposed||exiting)return false;
                 await Task.Delay(40);
             }
+            retryTimer.Stop();
             Dictionary<string, object> reply = await Task.Run(() => CallBackend("client-select", "--client-id", clientId));
             if (IsDisposed || exiting) return false;
             if (!RequireBoolean(reply, "ok")) throw new InvalidOperationException("Codexの選択を保存できませんでした。");

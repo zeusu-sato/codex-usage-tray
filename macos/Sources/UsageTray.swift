@@ -12,6 +12,7 @@ final class ProviderState {
     let id: String
     var quota: Reply = [:], policy: Reply = [:], monitor: Reply = [:]
     var resetTimer: Timer?
+    var retryTimer: Timer?
     var busy = false
     var generation = 0
     var prompted = Set<String>()
@@ -103,7 +104,7 @@ final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         exiting = true; timers.forEach { $0.invalidate() }
         backend.shutdown()
-        for state in states { state.resetTimer?.invalidate(); if let item = state.statusItem { NSStatusBar.system.removeStatusItem(item) } }
+        for state in states { state.resetTimer?.invalidate(); state.retryTimer?.invalidate(); if let item = state.statusItem { NSStatusBar.system.removeStatusItem(item) } }
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { sender.orderOut(nil); return false }
     func windowDidBecomeKey(_ notification: Notification) {

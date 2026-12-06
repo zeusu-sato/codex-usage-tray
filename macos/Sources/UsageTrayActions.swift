@@ -116,6 +116,7 @@ extension UsageController {
                 state.busy = false; self.releaseModal()
                 guard !self.exiting else { return }
                 guard response == .alertSecondButtonReturn, clients.indices.contains(choices.indexOfSelectedItem) else { return }
+                state.retryTimer?.invalidate(); state.retryTimer = nil
                 self.perform(state, command: "client-select", extra: ["--client-id", clients[choices.indexOfSelectedItem].text("id")]) { result in
                     guard result.flag("ok") else { self.setFeedback(result.text("detail"), for: state); return }
                     state.generation += 1; state.quota = [:]; state.policy = [:]; state.monitor = [:]; state.prompted = []

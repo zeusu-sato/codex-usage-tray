@@ -1,4 +1,7 @@
 """Codex Usage Tray command boundary. Only review-run may invoke AI."""
+import time
+PROCESS_STARTED = time.monotonic()
+
 import argparse
 from datetime import datetime, timezone
 import json
@@ -44,7 +47,7 @@ def execute(args, now):
     if command == "usage-check":
         if provider == "antigravity":
             from antigravity_quota import quota_command
-            return quota_command(folder, now)
+            return quota_command(folder, now, started=PROCESS_STARTED)
         if provider == "claude":
             from claude_quota import quota_command
             return quota_command(folder, now)

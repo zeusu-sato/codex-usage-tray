@@ -82,6 +82,40 @@ public static partial class DualUiTest {
             return String.Join(", ", busy.ToArray());
         });
     }
+    public static Task RetryAntigravity(DualUiSession session) {
+        return (Task)Invoke(session, delegate {
+            Form view = Views(session.Host)[2];
+            var timer = (System.Windows.Forms.Timer)Field(view, "retryTimer");
+            Require(timer.Enabled && timer.Interval == 45000, "Retry must be scheduled once after 45 seconds");
+            Require(view.Controls["UsageRemaining"].Text == "94%", "Previous Antigravity value must remain visible");
+            return view.GetType().GetMethod("CheckUsageAttemptAsync", Fields).Invoke(view, new object[] { true });
+        });
+    }
+    public static Task RefreshWithPendingRetry(DualUiSession session) {
+        return (Task)Invoke(session, delegate {
+            Form view = Views(session.Host)[2];
+            var task = (Task)view.GetType().GetMethod("CheckUsageAsync", Fields).Invoke(view, null);
+            var timer = (System.Windows.Forms.Timer)Field(view, "retryTimer");
+            timer.Interval = 1000; timer.Start();
+            return task;
+        });
+    }
+    public static Task SwitchClientWithPendingRetry(DualUiSession session) {
+        return (Task)Invoke(session, delegate {
+            Form view = Views(session.Host)[0];
+            var timer = (System.Windows.Forms.Timer)Field(view, "retryTimer");
+            timer.Interval = 1000; timer.Start();
+            var task = (Task)view.GetType().GetMethod("SaveClientAsync", Fields).Invoke(view, new object[] { "stable" });
+            Require(!timer.Enabled, "Client switch must stop the retry timer");
+            return task;
+        });
+    }
+    public static void VerifyNoAntigravityRetry(DualUiSession session) {
+        Invoke(session, delegate {
+            Require(!((System.Windows.Forms.Timer)Field(Views(session.Host)[2], "retryTimer")).Enabled, "Failed retry must not schedule another retry");
+            return null;
+        });
+    }
     public static void VerifyAntigravitySetup(DualUiSession session) {
         Invoke(session, delegate {
             Form view = Views(session.Host)[2];

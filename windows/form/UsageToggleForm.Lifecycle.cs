@@ -75,6 +75,7 @@ internal sealed partial class UsageToggleForm
             if (monitorTimer != null) monitorTimer.Dispose();
             if (usageTimer != null) usageTimer.Dispose();
             if (resetTimer != null) resetTimer.Dispose();
+            if (retryTimer != null) retryTimer.Dispose();
             if (reviewPrompt != null) { reviewPrompt.Dispose(); reviewPrompt = null; }
             if (clientPicker != null) { clientPicker.Dispose(); clientPicker = null; }
             lock (processLock)
