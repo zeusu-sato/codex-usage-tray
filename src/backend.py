@@ -120,5 +120,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if getattr(sys, "frozen", False) and len(sys.argv) >= 4 and sys.argv[1] == "--pty-exec":
+        from quota_support.posix_pty import _LAUNCHER
+        sys.argv = sys.argv[1:]
+        exec(_LAUNCHER)
     install_termination_handlers()
     main()

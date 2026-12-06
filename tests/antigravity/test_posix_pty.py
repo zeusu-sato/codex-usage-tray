@@ -2,7 +2,9 @@
 from pathlib import Path
 import sys
 import time
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from quota_support.errors import QuotaError
@@ -74,6 +76,19 @@ class PosixPtyTests(unittest.TestCase):
     def test_spawn_failure(self):
         with self.assertRaises(QuotaError):
             PosixPtyProcess.spawn(["/nonexistent/executable"], os.getcwd(), dict(os.environ), 80, 24)
+
+    def test_frozen_launcher_and_early_exit(self):
+        from quota_support.posix_pty import _LAUNCHER
+        with tempfile.TemporaryDirectory() as folder:
+            launcher = Path(folder) / "backend"
+            launcher.write_text(f"#!{sys.executable}\nimport sys\nassert sys.argv[1] == '--pty-exec'\nsys.argv = sys.argv[1:]\n" + _LAUNCHER)
+            launcher.chmod(0o755)
+            with patch.object(sys, "executable", str(launcher)), patch.object(sys, "frozen", True, create=True):
+                with PosixPtyProcess.spawn(["/bin/echo", "pty-ok"], folder, dict(os.environ), 80, 24) as process:
+                    self.read_until(process, b"pty-ok")
+                launcher.write_text(f"#!{sys._base_executable}\n")
+                with self.assertRaises(QuotaError):
+                    PosixPtyProcess.spawn(["/bin/echo", "unused"], folder, dict(os.environ), 80, 24)
 
     def test_close_running_child(self):
         process = self.spawn("import time; time.sleep(60)")

@@ -22,6 +22,7 @@ fd = int(sys.argv[1])
 os.set_inheritable(fd, False)
 try:
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+    os.write(fd, b'ready')
     os.execvpe(sys.argv[2], sys.argv[2:], os.environ)
 except BaseException:
     os.write(fd, b'error')
@@ -46,8 +47,11 @@ class PosixPtyProcess:
             master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
             read_fd, write_fd = os.pipe()
+            command = ([sys.executable, "--pty-exec", str(write_fd), *argv]
+                       if getattr(sys, "frozen", False) else
+                       [sys.executable, "-c", _LAUNCHER, str(write_fd), *argv])
             process = subprocess.Popen(
-                [sys.executable, "-c", _LAUNCHER, str(write_fd), *argv],
+                command,
                 stdin=slave, stdout=slave, stderr=slave, cwd=cwd, env=env,
                 close_fds=True, pass_fds=(write_fd,), start_new_session=True,
             )
@@ -55,7 +59,13 @@ class PosixPtyProcess:
             slave = None
             os.close(write_fd)
             write_fd = None
-            if os.read(read_fd, 5):
+            status = b""
+            while True:
+                chunk = os.read(read_fd, 16)
+                if not chunk:
+                    break
+                status += chunk
+            if status != b"ready":
                 raise OSError("terminal setup or exec failed")
             result = cls(process, master)
             master = None
@@ -111,6 +121,9 @@ class PosixPtyProcess:
         if self._terminated or self._closed:
             return
         from quota_support.process_group import _kill_metadata_group
+        if self._master is not None:
+            os.close(self._master)
+            self._master = None
         try:
             _kill_metadata_group(self._process, self._process.pid)
         finally:
@@ -124,7 +137,9 @@ class PosixPtyProcess:
             self.terminate_tree()
         finally:
             self._closed = True
-            os.close(self._master)
+            if self._master is not None:
+                os.close(self._master)
+                self._master = None
             try:
                 self._process.wait(timeout=1.0)
             except subprocess.TimeoutExpired:
