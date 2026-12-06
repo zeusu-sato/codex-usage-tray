@@ -49,6 +49,13 @@ func savePNG(_ image: NSImage, _ destination: URL) throws {
 }
 
 func runSelfTests(output: URL) throws {
+    try require(compareUpdateVersions("v1.0.0-alpha.2", "1.0.0-alpha.10") == -1, "Prerelease numeric order")
+    try require(compareUpdateVersions("1.0.0", "1.0.0-rc.1") == 1, "Stable version order")
+    try require(compareUpdateVersions("01.0.0", "1.0.0") == nil, "Invalid version rejected")
+    let releases = Data(#"[{"tag_name":"v9.0.0","draft":true},{"tag_name":"v1.1.0-rc.1","prerelease":true},{"tag_name":"v1.0.1"}]"#.utf8)
+    try require(selectUpdate(releases, current: "1.0.0") == "1.1.0-rc.1", "Release selection")
+    try require(updatePage("1.2.3")?.absoluteString == "https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v1.2.3", "Release URL")
+    try require(updatePage("1.2.3/../../evil") == nil && updatePage("1.2.3?x=1") == nil, "Invalid release URL rejected")
     try require(usageWindowTitle("0.5.1") == "Codex + Claude + Antigravity Usage 0.5.1", "Versioned window title")
     try require(usageWindowTitle(nil) == "Codex + Claude + Antigravity Usage", "Window title without version")
     try require(usageWindowTitle("") == "Codex + Claude + Antigravity Usage", "Window title with empty version")

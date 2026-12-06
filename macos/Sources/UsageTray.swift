@@ -37,6 +37,10 @@ final class ProviderState {
 }
 
 final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    var updateVersion: String?
+    var lastUpdateCheck: Date?
+    var updateChecking = false
+    let updateButton = NSButton(title: "", target: nil, action: nil)
     let backend: BackendCalling
     let states = [ProviderState("codex"), ProviderState("claude"), ProviderState("antigravity")]
     var policyRows: [NSView] = []
@@ -72,6 +76,8 @@ final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildWindow()
         installStatusItems()
         initialized = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkUpdate() }
+        timers.append(Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in self?.checkUpdate() })
         refreshAll(usage: true, monitor: true)
         timers.append(Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.refreshAll(usage: true, monitor: false) })
         timers.append(Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in self?.refreshAll(usage: false, monitor: true) })
@@ -99,6 +105,6 @@ final class UsageController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { sender.orderOut(nil); return false }
     func windowDidBecomeKey(_ notification: Notification) {
-        if initialized { refresh(states[selected], usage: false, monitor: false) }
+        if initialized { refresh(states[selected], usage: false, monitor: false); if let last = lastUpdateCheck, Date().timeIntervalSince(last) >= 600 { checkUpdate() } }
     }
 }

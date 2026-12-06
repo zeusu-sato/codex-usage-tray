@@ -44,13 +44,14 @@ extension UsageController {
         clientButton.target = self; clientButton.action = #selector(clientClicked)
         loginButton.target = self; loginButton.action = #selector(loginChanged)
         loginButton.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        updateButton.target = self; updateButton.action = #selector(openUpdate); updateButton.isHidden = true
         quitButton.target = self; quitButton.action = #selector(quit)
         let line = NSBox(); line.boxType = .separator
         let line2 = NSBox(); line2.boxType = .separator
         let stack = NSStackView(views: [row([selector, spacer(), refreshButton]), remaining, usageTitle, quotaDetail, checked,
             forecastTitle, line, row([policyTitle, spacer(), policyState, policySwitch]), policyDetail,
             row([reviewButton, reportButton, spacer()]), feedback, monitorTitle, monitorDetail,
-            row([clientButton, spacer()]), line2, row([loginButton, spacer(), quitButton])])
+            row([clientButton, spacer()]), line2, row([loginButton, spacer(), updateButton, quitButton])])
         policyRows = [line, stack.arrangedSubviews[7], policyDetail, stack.arrangedSubviews[9], feedback, monitorTitle, monitorDetail, stack.arrangedSubviews[13]]
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12; stack.translatesAutoresizingMaskIntoConstraints = false
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.drawsBackground = false
