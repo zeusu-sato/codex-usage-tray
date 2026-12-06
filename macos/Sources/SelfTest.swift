@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 final class FixtureBackend: BackendCalling {
     var calls: [String] = []
@@ -74,8 +75,15 @@ func runSelfTests(output: URL) throws {
     try require(!validUpdateBundle(source, identifier: "wrong", version: "2.0.0") && !validUpdateBundle(source, identifier: "test.update", version: "3.0.0"), "Invalid bundle rejected")
     do { try replaceUpdateBundle(source, destination: destination) { throw TrayError.message("fixture") }; throw TrayError.message("Rollback not tested") } catch {}
     try require(validUpdateBundle(destination, identifier: "test.update", version: "1.0.0"), "Rollback restored old bundle")
-    try replaceUpdateBundle(source, destination: destination)
-    try require(validUpdateBundle(destination, identifier: "test.update", version: "2.0.0"), "Replacement installed new bundle")
+    let archive = root.appendingPathComponent("fixture.zip")
+    let zipProcess = Process(); zipProcess.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+    zipProcess.arguments = ["-c", "-k", "--keepParent", source.path, archive.path]
+    try zipProcess.run(); zipProcess.waitUntilExit()
+    try require(zipProcess.terminationStatus == 0, "Fixture ZIP created")
+    let archiveData = try Data(contentsOf: archive)
+    let digest = SHA256.hash(data: archiveData).map { String(format: "%02x", $0) }.joined()
+    try installUpdateArchive(archiveData, sumsData: Data((digest + "  fixture.zip\n").utf8), name: "fixture.zip", identifier: "test.update", version: "2.0.0", destination: destination)
+    try require(validUpdateBundle(destination, identifier: "test.update", version: "2.0.0"), "ZIP verified and replacement installed")
     try require(usageWindowTitle("0.5.1") == "Codex + Claude + Antigravity Usage 0.5.1", "Versioned window title")
     try require(usageWindowTitle(nil) == "Codex + Claude + Antigravity Usage", "Window title without version")
     try require(usageWindowTitle("") == "Codex + Claude + Antigravity Usage", "Window title with empty version")

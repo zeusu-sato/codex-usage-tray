@@ -278,6 +278,13 @@ func installUpdate(version: String) throws {
     let base = "https://github.com/zeusu-sato/codex-usage-tray/releases/download/v\(version)/"
     guard let zipURL = URL(string: base + name), let sumsURL = URL(string: base + "SHA256SUMS.txt") else { throw TrayError.message("Invalid URL") }
     let zip = try downloadUpdate(zipURL), sumsData = try downloadUpdate(sumsURL)
+    try installUpdateArchive(zip, sumsData: sumsData, name: name, identifier: identifier, version: version, destination: Bundle.main.bundleURL) {
+        let launcher = Process(); launcher.executableURL = URL(fileURLWithPath: "/bin/sh")
+        launcher.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 1; done; /usr/bin/open -n \"$2\"", "update", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundleURL.path]
+        try launcher.run()
+    }
+}
+func installUpdateArchive(_ zip: Data, sumsData: Data, name: String, identifier: String, version: String, destination: URL, afterReplace: () throws -> Void = {}) throws {
     guard let sums = String(data: sumsData, encoding: .utf8), verifyUpdate(zip, sums: sums, filename: name) else { throw TrayError.message("Checksum mismatch") }
     let fm = FileManager.default, temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try fm.createDirectory(at: temp, withIntermediateDirectories: true); defer { try? fm.removeItem(at: temp) }
@@ -288,10 +295,5 @@ func installUpdate(version: String) throws {
     guard ditto.terminationStatus == 0 else { throw TrayError.message("Extraction failed") }
     let apps = try fm.contentsOfDirectory(at: extracted, includingPropertiesForKeys: nil).filter { $0.pathExtension == "app" }
     guard apps.count == 1, validUpdateBundle(apps[0], identifier: identifier, version: version) else { throw TrayError.message("Invalid bundle") }
-    let destination = Bundle.main.bundleURL
-    try replaceUpdateBundle(apps[0], destination: destination) {
-        let launcher = Process(); launcher.executableURL = URL(fileURLWithPath: "/bin/sh")
-        launcher.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 1; done; /usr/bin/open -n \"$2\"", "update", String(ProcessInfo.processInfo.processIdentifier), destination.path]
-        try launcher.run()
-    }
+    try replaceUpdateBundle(apps[0], destination: destination, afterReplace: afterReplace)
 }
