@@ -16,7 +16,7 @@ class BackendTests(unittest.TestCase):
     def test_routes_and_isolation(self):
         with tempfile.TemporaryDirectory() as folder:
             args = argparse.Namespace(data_dir=folder, provider='antigravity', command='usage-check')
-            with patch('antigravity_quota.quota_command', return_value={'ok': True}) as call:
+            with patch('providers.antigravity_quota.quota_command', return_value={'ok': True}) as call:
                 self.assertTrue(backend.execute(args, datetime.now(timezone.utc))['ok'])
                 self.assertEqual(call.call_args.args[0], Path(folder).resolve() / 'providers' / 'antigravity')
             args.command = 'status'

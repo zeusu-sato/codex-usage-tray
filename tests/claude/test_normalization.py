@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import unittest
-import claude_adapter as claude
+from providers import claude_adapter as claude
 import quota_monitor as quota
 
 from .fixtures import NOW, usage
@@ -111,7 +111,7 @@ class ClaudeNormalizationTest(unittest.TestCase):
         self.assertEqual(claude._usage_fields(data, {})["rate_limits"]["extra_usage"], extra)
 
     def test_credit_modes_and_invalid_amounts(self):
-        import claude_quota
+        from providers import claude_quota
         for extra, expected, summary in (
             ({"monthly_limit": 68800, "used_credits": 0}, "688", "残り $688.00"),
             ({"monthly_limit": 123456, "used_credits": 0}, "1k", "$1,234.56"),
@@ -196,7 +196,7 @@ class ClaudeModelWindowsTest(unittest.TestCase):
 
     def test_render_model_and_invalid_cache(self):
         from datetime import datetime, timezone
-        import claude_quota
+        from providers import claude_quota
         now = datetime(2026, 11, 25, 16, 0, tzinfo=timezone.utc)
         data = {"rate_limits_available": True, "rate_limits": {
             "seven_day": {"utilization": 55, "resets_at": "2026-11-25T17:00:00.123456789+00:00"},

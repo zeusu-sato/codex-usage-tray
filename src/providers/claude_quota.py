@@ -5,7 +5,7 @@ import re
 import subprocess
 import secrets
 
-import claude_adapter
+from providers import claude_adapter
 import client_registry
 import quota_monitor as quota
 import usage_forecast
