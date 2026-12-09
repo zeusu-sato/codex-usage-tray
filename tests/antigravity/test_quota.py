@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-import antigravity_quota as quota
+from providers import antigravity_quota as quota
 from quota_support.errors import QuotaError
 
 LINES = ["Account: user@example.invalid", "GEMINI MODELS", "Weekly Limit Remaining", "[===] 95.97%", "Refreshes in 6d 11h 50m", "Five Hour Limit Remaining", "[===] 93.40%", "Refreshes in 2h 20m", "CLAUDE AND GPT MODELS", "Weekly Limit Remaining", "[===] 100.00%", "Quota available", "Five Hour Limit Remaining", "[===] 100.00%", "Quota available"]

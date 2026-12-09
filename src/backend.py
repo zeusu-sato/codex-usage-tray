@@ -46,10 +46,10 @@ def execute(args, now):
         return version_monitor.monitor_command(folder, command, now, args.signature)
     if command == "usage-check":
         if provider == "antigravity":
-            from antigravity_quota import quota_command
+            from providers.antigravity_quota import quota_command
             return quota_command(folder, now, started=PROCESS_STARTED)
         if provider == "claude":
-            from claude_quota import quota_command
+            from providers.claude_quota import quota_command
             return quota_command(folder, now)
         try:
             binary = client_registry.choose_client(folder)["binary_path"]

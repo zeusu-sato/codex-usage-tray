@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import backend
-import claude_quota
+from providers import claude_quota
 import client_registry
 import policy_manager
 import reviews
@@ -118,7 +118,7 @@ class ProviderTests(unittest.TestCase):
 
     def test_old_version_never_polls_and_explains(self):
         self.identity['cli_version']='2.1.262'
-        with patch.object(client_registry,'current_identity',return_value=self.identity),patch('claude_adapter.subprocess.Popen',side_effect=AssertionError('Must not start unsupported binary')):
+        with patch.object(client_registry,'current_identity',return_value=self.identity),patch('providers.claude_adapter.subprocess.Popen',side_effect=AssertionError('Must not start unsupported binary')):
             reply=claude_quota.quota_command(self.folder,self.now)
         self.assertIsNone(reply['remaining_percent'])
         self.assertIn('古い版',reply['note'])

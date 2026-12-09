@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-import antigravity_quota as quota
+from providers import antigravity_quota as quota
 from quota_support import agy_session
 from quota_support.errors import QuotaError
 

@@ -4,7 +4,7 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMenu, QPushButton,
                             QSystemTrayIcon, QVBoxLayout, QWidget)
 
-from claude_adapter import MINIMUM_VERSION
+from providers.claude_adapter import MINIMUM_VERSION
 from backend_job import BackendJob
 from tray_icon import CREDIT_COLOR, credit_value, remaining_value, value_color, usage_icon
 

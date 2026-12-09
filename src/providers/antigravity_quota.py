@@ -9,7 +9,7 @@ import time
 import client_registry
 import quota_monitor as quota
 import usage_forecast
-from claude_quota import align_reset_history
+from providers.claude_quota import align_reset_history
 from quota_support.antigravity_screen import parse_screen
 from quota_support.codex_reply import JST, number, reset_time, stale_note
 from storage import read_json, write_json

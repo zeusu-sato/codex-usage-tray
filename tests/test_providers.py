@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import backend
-import claude_quota
+from providers import claude_quota
 import client_registry
 import policy_manager
 import reviews

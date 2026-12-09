@@ -9,7 +9,7 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
-import claude_adapter as claude
+from providers import claude_adapter as claude
 import quota_monitor as quota
 
 from .fixtures import usage, envelope
