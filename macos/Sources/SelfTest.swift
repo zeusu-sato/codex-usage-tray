@@ -275,3 +275,4 @@ func runSelfTests(output: URL) throws {
     try runProcessSelfTests()
     controller.window.orderOut(nil)
     print("PASS: three menu-bar items, provider isolation, modal reservation, stale callback rejection, process timeout/shutdown, instance lock, no routine AI, review quoting")
+}
