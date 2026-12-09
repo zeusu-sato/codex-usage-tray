@@ -1,3 +1,13 @@
+# v0.6.8 — Antigravity の時間切れの記録
+
+- Antigravity の残量の読み取りが時間切れになったとき、停止した段階、その段階の経過秒、画面が最後に変化してからの秒、表示されたグループ数と枠数を失敗の記録に残すようにしました。画面の文字やメールアドレスは保存しません。
+- Antigravity の読み取りの締切を 30 秒から 50 秒に延ばし、Windows と Mac のトレイが待つ時間を 90 秒にしました。Codex と Claude は 60 秒のままです。失敗時の 45 秒後の再試行は従来どおりです。
+
+English:
+
+- When reading Antigravity usage times out, the failure record now includes the stage where it stopped, seconds spent in that stage, seconds since the screen last changed, and the number of groups and limits seen. Screen text and email addresses are not saved.
+- The Antigravity read deadline is extended from 30 to 50 seconds, and the Windows and Mac tray now wait up to 90 seconds for it. Codex and Claude stay at 60 seconds. The single retry after 45 seconds on failure is unchanged.
+
 # v0.6.7 — Antigravity の取得失敗への対策
 
 - Antigravity の読み取りに時間がかかったとき、記録が残らないまま「?」が表示されることがある問題を修正しました。トレイが残量の確認を待つ時間を 60 秒に延ばしました。従来は Windows が 30 秒、Mac が 35 秒でした。
