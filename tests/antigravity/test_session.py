@@ -1,6 +1,6 @@
 import unittest
 
-from quota_support.agy_session import _Screen
+from quota_support.terminal_screen import _Screen
 
 
 class ScreenTests(unittest.TestCase):

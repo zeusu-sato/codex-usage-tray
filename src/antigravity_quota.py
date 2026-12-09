@@ -25,7 +25,19 @@ REASONS = {
 DETAILS = {"account_format", "duplicate_group", "duplicate_limit", "percent_format",
            "duplicate_refresh", "refresh_format", "refresh_range", "missing_account",
            "missing_group", "missing_limit", "missing_entry"}
+DEADLINE = 50
+STALL_PHASES = {"prompt_wait", "usage_echo", "usage_screen"}
 
+
+def stall_valid(stall):
+    """Only fixed phase names and bounded numbers may be stored."""
+    def secs(value):
+        return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= DEADLINE + 10
+    def count(value, top):
+        return type(value) is int and 0 <= value <= top
+    return (isinstance(stall, dict) and set(stall) == {"phase", "phase_secs", "idle_secs", "groups", "limits"}
+            and stall["phase"] in STALL_PHASES and secs(stall["phase_secs"]) and secs(stall["idle_secs"])
+            and count(stall["groups"], 2) and count(stall["limits"], 4))
 
 
 def validate(snapshot):
@@ -94,7 +106,9 @@ def quota_command(folder, now, started=None):
             cleaned = []
             if isinstance(failures, list):
                 for item in failures[-20:]:
-                    if not isinstance(item, dict) or set(item) != {"at", "error", "detail"}:
+                    if not isinstance(item, dict) or set(item) not in ({"at", "error", "detail"}, {"at", "error", "detail", "stall"}):
+                        continue
+                    if "stall" in item and (item["error"] != "timeout" or not stall_valid(item["stall"])):
                         continue
                     try:
                         timestamp = datetime.fromisoformat(item["at"])
@@ -116,7 +130,7 @@ def quota_command(folder, now, started=None):
                 cache = {"schema_version": 2, "failures": cache.get("failures", [])}
             cache.update(source=source, attempted_at=now.isoformat(), last_ok=False)
             write_json(folder / "quota-state.json", cache)
-            if 30 - (time.monotonic() - started) < 8:
+            if DEADLINE - (time.monotonic() - started) < 8:
                 raise quota.QuotaError("timeout")
             salt = cache.get("scope_salt")
             try:
@@ -130,7 +144,7 @@ def quota_command(folder, now, started=None):
             workspace = folder / "agy-workspace"
             workspace.mkdir(parents=True, exist_ok=True)
             from quota_support import agy_session
-            remaining = 30 - (time.monotonic() - started)
+            remaining = DEADLINE - (time.monotonic() - started)
             if remaining < 3:
                 raise quota.QuotaError("timeout")
             payload = parse_screen(agy_session.capture_usage_screen(client["binary_path"], str(workspace), timeout=remaining), bytes.fromhex(salt))
@@ -155,7 +169,7 @@ def quota_command(folder, now, started=None):
             cache.pop("error_detail", None)
         except Exception as error:
             code = "client_unavailable" if isinstance(error, client_registry.ClientError) else str(error) if isinstance(error, quota.QuotaError) else "unavailable" if isinstance(error, (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, subprocess.SubprocessError, ImportError)) else "unexpected"
-            if code == "usage_screen_missing" and time.monotonic() - started >= 30:
+            if code == "usage_screen_missing" and time.monotonic() - started >= DEADLINE:
                 code = "timeout"
             allowed = set(REASONS) | {"timeout", "process_exit", "pty_unavailable", "unexpected"}
             code = code if code in allowed else "unavailable"
@@ -167,6 +181,10 @@ def quota_command(folder, now, started=None):
             failures = cache.get("failures")
             if not isinstance(failures, list):
                 failures = []
-            cache["failures"] = (failures + [{"at": now.isoformat(), "error": code, "detail": detail}])[-20:]
+            record = {"at": now.isoformat(), "error": code, "detail": detail}
+            stall = getattr(error, "stall", None)
+            if code == "timeout" and stall_valid(stall):
+                record["stall"] = stall
+            cache["failures"] = (failures + [record])[-20:]
         write_json(folder / "quota-state.json", cache)
         return response(cache, now, folder)
