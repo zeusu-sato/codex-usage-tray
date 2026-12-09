@@ -20,7 +20,7 @@ internal sealed partial class UsageToggleForm
     private Dictionary<string, object> CallBackend(params string[] arguments)
     {
         bool usage = arguments.Length > 0 && arguments[0] == "usage-check";
-        lock (usage ? usageLock : backendLock) return CallBackendLocked(arguments, usage ? 60000 : 10000);
+        lock (usage ? usageLock : backendLock) return CallBackendLocked(arguments, usage ? (provider == "antigravity" ? 90000 : 60000) : 10000);
     }
 
     private Dictionary<string, object> CallBackendLocked(string[] arguments, int timeoutMilliseconds)

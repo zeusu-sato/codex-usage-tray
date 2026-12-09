@@ -20,13 +20,13 @@ class QuotaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen') as capture:
             def check(*args, **kwargs):
                 self.assertEqual(json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))['attempted_at'], now.isoformat())
-                self.assertLessEqual(kwargs['timeout'], 30)
+                self.assertLessEqual(kwargs['timeout'], 50)
                 return LINES
             capture.side_effect = check
             quota.quota_command(folder, now)
             capture.assert_called_once()
             capture.reset_mock()
-            quota.quota_command(folder, now + timedelta(minutes=6), started=quota.time.monotonic() - 29)
+            quota.quota_command(folder, now + timedelta(minutes=6), started=quota.time.monotonic() - 45)
             capture.assert_not_called()
             state = json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))
             self.assertEqual(state['failures'][-1]['error'], 'timeout')
