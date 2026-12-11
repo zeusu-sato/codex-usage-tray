@@ -1,6 +1,8 @@
 """Drive agy in a hidden terminal and read its /usage screen."""
 import re
 
+from quota_support import agy_diagnostics as diagnostics
+from quota_support.agy_log import read_log
 from quota_support.antigravity_screen import _GROUPS, _LIMITS
 from quota_support.terminal_screen import _Screen
 
@@ -14,6 +16,8 @@ def _spawn_terminal(argv, cwd, env, cols, rows):
     return PosixPtyProcess.spawn(argv, cwd, env, cols, rows)
 
 
+RESTART_STALL_SECS = 15
+RESTART_MIN_REMAINING = 10
 PHASES = ("prompt_wait", "usage_echo", "usage_screen")
 
 
@@ -37,6 +41,27 @@ def _scan_groups(lines):
     return groups
 
 
+def _shutdown(terminal, send=None):
+    """Stop agy politely when asked, then always kill its descendants."""
+    try:
+        if send is not None and terminal.alive():
+            import time
+            for data in (b"\x1b", b"\x03", b"\x03"):
+                try:
+                    send(data)
+                except (OSError, EOFError):
+                    break
+                time.sleep(0.3)
+            end = time.monotonic() + 2
+            while terminal.alive() and time.monotonic() < end:
+                time.sleep(0.05)
+    finally:
+        try:
+            terminal.terminate_tree()
+        finally:
+            terminal.close()
+
+
 def capture_usage_screen(binary: str, workspace: str, *, timeout: float = 50.0) -> list[str]:
     return _capture_usage_screen([binary], workspace, timeout=timeout)
 
@@ -51,11 +76,14 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
     os.makedirs(workspace, exist_ok=True)
     env = environment()
     env.update(AGY_CLI_DISABLE_AUTO_UPDATE="1", TERM="xterm-256color")
-    terminal = _spawn_terminal(argv, workspace, env, 160, 100)
     sent = set()
     phase = 1
     phase_at = time.monotonic()
     banner_escapes = 0
+    restarted = False
+    terminal = screen = last = None
+    changed = last_read = spawned_at = 0
+    received = 0
 
     def send(data):
         if data not in (b"/usage", b"\r", b"\x1b", b"\x03", b"\x04") and not re.fullmatch(rb"\x1b\[\d+;\d+R", data):
@@ -66,17 +94,26 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
             sent.add(data)
         terminal.write(data)
 
-    screen = _Screen(reply=send)
-    last = screen.lines()
-    changed = time.monotonic()
+    def start():
+        nonlocal terminal, screen, last, changed, last_read, spawned_at, received
+        spawned_at = time.time()
+        terminal = _spawn_terminal(argv, workspace, env, 160, 100)
+        screen = _Screen(reply=send)
+        last = screen.lines()
+        changed = time.monotonic()
+        last_read = None
+        received = 0
+        sent.clear()
 
     def read_until(end):
-        nonlocal last, changed
+        nonlocal last, changed, last_read, received
         try:
             data = terminal.read(max(0, min(0.05, end - time.monotonic())))
         except EOFError:
             raise QuotaError("process_exit") from None
         if data:
+            received += len(data)
+            last_read = time.monotonic()
             screen.feed(data)
             current = screen.lines()
             if current != last:
@@ -85,27 +122,34 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
         elif not terminal.alive():
             raise QuotaError("process_exit")
 
+    start()
     try:
         while time.monotonic() < deadline:
             read_until(deadline)
+            if (not restarted and time.monotonic() - changed >= RESTART_STALL_SECS
+                    and deadline - time.monotonic() >= RESTART_MIN_REMAINING):
+                restarted = True
+                _shutdown(terminal)
+                banner_escapes = 0
+                start()
+                continue
             text = "\n".join(last).lower()
             banner = "esc to dismiss" in text
             if banner and time.monotonic() - changed < 0.5:
                 continue
-            ready = (any(re.fullmatch(r"\s*>\s*", line) for line in last)
+            ready = (any(diagnostics.is_prompt(line) for line in last)
                      and any(" · " in line for line in last))
             # A login instruction in the header remains authoritative even on a
             # screen resembling the prompt; ordinary status hints do not.
-            header = "\n".join(last[:next((i for i, line in enumerate(last) if re.fullmatch(r"\s*>\s*", line)), len(last))]).lower()
-            login = r"\b(sign\s*in|log\s*in|login|authenticate|authentication)\b|https?://\S*(?:auth|login|signin)"
+            header = "\n".join(last[:next((i for i, line in enumerate(last) if diagnostics.is_prompt(line)), len(last))]).lower()
             filtered = [line for line in last if not line.strip().startswith(("┃", "│", "▌"))] if banner else last
             filtered_text = "\n".join(filtered).lower() if banner else text
-            if re.search(login, header if ready and not banner else filtered_text):
+            if re.search(diagnostics.LOGIN, header if ready and not banner else filtered_text):
                 raise QuotaError("not_logged_in")
             choices = sum(bool(re.match(r"\s*[>›❯▸●] +\S", line)) for line in filtered)
             # Setup needs a question or visible choices, not a hint such as /theme.
-            if (re.search(r"\bdo you trust\b|\(\s*y\s*/\s*n\s*\)|\byes\s*/\s*no\b", text)
-                    or (choices >= 2 and re.search(r"\b(theme|color|colour|inline|trust|setup)\b", filtered_text))):
+            if (re.search(diagnostics.TRUST, text)
+                    or ((choices >= 2 or (choices >= 1 and not ready)) and re.search(diagnostics.SETUP_WORDS, filtered_text))):
                 raise QuotaError("setup_required")
             if banner:
                 if banner_escapes >= 3:
@@ -154,22 +198,14 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
             # Numbers and fixed names only; never screen text.
             error.stall = {"phase": PHASES[phase - 1], "phase_secs": round(now - phase_at, 1),
                            "idle_secs": round(now - changed, 1), "groups": len(groups),
-                           "limits": sum(len(limits) for limits in groups.values())}
+                           "limits": sum(len(limits) for limits in groups.values()),
+                           "restarted": restarted, "marks": diagnostics.screen_marks(last),
+                           "bytes": min(received, 100_000_000),
+                           "read_idle_secs": None if last_read is None else round(now - last_read, 1),
+                           "user_idle_secs": diagnostics.user_idle_secs(),
+                           "locked": diagnostics.screen_locked(),
+                           "log": read_log(spawned_at, getattr(terminal, "pid", None))}
         raise
     finally:
-        try:
-            if phase >= 2 and terminal.alive():
-                for data in (b"\x1b", b"\x03", b"\x03"):
-                    try:
-                        send(data)
-                    except (OSError, EOFError):
-                        break
-                    time.sleep(0.3)
-                end = time.monotonic() + 2
-                while terminal.alive() and time.monotonic() < end:
-                    time.sleep(0.05)
-        finally:
-            try:
-                terminal.terminate_tree()
-            finally:
-                terminal.close()
+        _shutdown(terminal, send if phase >= 2 else None)
+

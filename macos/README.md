@@ -1,10 +1,10 @@
 # Codex Usage Tray for macOS
 
-This guide describes **v0.6.8**, including Credit mode (a purple number after Usage is exhausted) and Google Antigravity support. Windows quota retrieval was observed successfully with Claude 2.1.266 and 2.1.291; actual Mac account/Keychain access remains unverified.
+This guide describes **v0.6.9**, including Credit mode (a purple number after Usage is exhausted) and Google Antigravity support. Windows quota retrieval was observed successfully with Claude 2.1.266 and 2.1.291; actual Mac account/Keychain access remains unverified.
 
 macOS 13 or later. Separate native builds are provided for **Apple Silicon (arm64)** and **Intel (x86_64)**. The UI is Japanese; quota reset labels use JST, matching the Windows edition.
 
-1. Download the ZIP for your Mac from the [v0.6.8 release](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.8) and extract it.
+1. Download the ZIP for your Mac from the [v0.6.9 release](https://github.com/zeusu-sato/codex-usage-tray/releases/tag/v0.6.9) and extract it.
 2. Move **Codex Usage Tray.app** to **Applications** before enabling login startup or additional instructions. Keep the app bundle intact; its Python backend is included.
 3. Open the app. The first launch shows the shared window; later launches use the menu bar. Click the Codex, Claude, or Antigravity number to open that provider. Right-click any icon for refresh and quit.
 4. Install and log into your own Codex / Claude Code / Antigravity CLI `agy` client. Registered VS Code and VS Code Insiders extensions and native CLI installations are detected. If there is more than one client, use **クライアントを選ぶ…**.
@@ -36,7 +36,7 @@ The package uses the hash-pinned Python.org CPython 3.13.15 macOS installer. `co
 
 macOS 13以降が対象です。Apple Silicon（M1以降）は`macos-arm64`、Intel Macは`macos-x86_64`のZIPを選び、展開した**Codex Usage Tray.appをアプリケーションフォルダーへ移動**してください。Pythonの追加導入は不要です。
 
-この手順はv0.6.8向けです。WindowsのClaude 2.1.266・2.1.291では残量取得の成功を確認していますが、Macの実アカウント／Keychainでの確認とは別です。
+この手順はv0.6.9向けです。WindowsのClaude 2.1.266・2.1.291では残量取得の成功を確認していますが、Macの実アカウント／Keychainでの確認とは別です。
 
 初回は共通画面を開き、以降はメニューバーに常駐します。Codex／Claude／Antigravityの数字をクリックすると、そのサービスの詳細を表示します。VS Code拡張または公式CLIを導入し、各クライアントでログインしてください。複数ある場合は「クライアントを選ぶ…」から選択します。
 
