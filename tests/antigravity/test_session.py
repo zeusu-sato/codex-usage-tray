@@ -54,7 +54,7 @@ class SessionTests(unittest.TestCase):
             def __init__(self):
                 self.writes = []
                 self.terminated = self.closed = False
-                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "partial": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "setup_one": b"Choose theme\r\n> Dark\r\n  Light\r\n  Auto", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "partial": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
             def write(self, data):
                 self.writes.append(data)
                 if data == b"\x1b" and mode == "banner_words":
@@ -126,7 +126,7 @@ class SessionTests(unittest.TestCase):
                 self.assertEqual(writes, [])
 
     def test_safe_failures(self):
-        for mode, expected in (("login", "not_logged_in"), ("setup", "setup_required"), ("trust", "setup_required"), ("silent", "timeout"), ("exit", "process_exit")):
+        for mode, expected in (("login", "not_logged_in"), ("setup", "setup_required"), ("setup_one", "setup_required"), ("trust", "setup_required"), ("silent", "timeout"), ("exit", "process_exit")):
             with self.subTest(mode=mode):
                 result, writes = self.run_session(mode, 0.05)
                 self.assertEqual(result, expected)

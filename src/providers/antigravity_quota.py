@@ -9,6 +9,7 @@ import time
 import client_registry
 import quota_monitor as quota
 import usage_forecast
+from providers.antigravity_stall import DEADLINE, stall_valid
 from providers.claude_quota import align_reset_history
 from quota_support.antigravity_screen import parse_screen
 from quota_support.codex_reply import JST, number, reset_time, stale_note
@@ -25,19 +26,6 @@ REASONS = {
 DETAILS = {"account_format", "duplicate_group", "duplicate_limit", "percent_format",
            "duplicate_refresh", "refresh_format", "refresh_range", "missing_account",
            "missing_group", "missing_limit", "missing_entry"}
-DEADLINE = 50
-STALL_PHASES = {"prompt_wait", "usage_echo", "usage_screen"}
-
-
-def stall_valid(stall):
-    """Only fixed phase names and bounded numbers may be stored."""
-    def secs(value):
-        return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= DEADLINE + 10
-    def count(value, top):
-        return type(value) is int and 0 <= value <= top
-    return (isinstance(stall, dict) and set(stall) == {"phase", "phase_secs", "idle_secs", "groups", "limits"}
-            and stall["phase"] in STALL_PHASES and secs(stall["phase_secs"]) and secs(stall["idle_secs"])
-            and count(stall["groups"], 2) and count(stall["limits"], 4))
 
 
 def validate(snapshot):
@@ -93,6 +81,7 @@ def response(cache, now, folder=None):
 
 def quota_command(folder, now, started=None):
     started = time.monotonic() if started is None else started
+    client = None
     folder = Path(folder)
     with quota.quota_lock(folder):
         cache = {"schema_version": 2}
@@ -183,6 +172,9 @@ def quota_command(folder, now, started=None):
                 failures = []
             record = {"at": now.isoformat(), "error": code, "detail": detail}
             stall = getattr(error, "stall", None)
+            if isinstance(stall, dict) and "restarted" in stall:
+                version = (client or {}).get("cli_version")
+                stall = {**stall, "agy_version": version if isinstance(version, str) and re.fullmatch(r"\d{1,5}\.\d{1,5}\.\d{1,5}", version) else None}
             if code == "timeout" and stall_valid(stall):
                 record["stall"] = stall
             cache["failures"] = (failures + [record])[-20:]
