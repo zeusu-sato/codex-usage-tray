@@ -3,6 +3,7 @@ import math
 import re
 import sys
 
+IDLE_CAP = 31_536_000
 LOGIN = r"\b(sign\s*in|log\s*in|login|authenticate|authentication)\b|https?://\S*(?:auth|login|signin)"
 TRUST = r"\bdo you trust\b|\(\s*y\s*/\s*n\s*\)|\byes\s*/\s*no\b"
 SETUP_WORDS = r"\b(theme|color|colour|inline|trust|setup)\b"
@@ -41,14 +42,14 @@ def user_idle_secs():
             kernel.GetTickCount64.restype = ctypes.c_uint64
             # The input time is 32-bit and wraps; compare modulo 2**32.
             value = ((kernel.GetTickCount64() & 0xFFFFFFFF) - info.time) & 0xFFFFFFFF
-            return round(value / 1000, 1)
+            return min(round(value / 1000, 1), IDLE_CAP)
         if sys.platform == "darwin":
             import ctypes
             quartz = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
             quartz.CGEventSourceSecondsSinceLastEventType.restype = ctypes.c_double
             quartz.CGEventSourceSecondsSinceLastEventType.argtypes = [ctypes.c_int32, ctypes.c_uint32]
             value = quartz.CGEventSourceSecondsSinceLastEventType(0, 0xFFFFFFFF)
-            return round(value, 1) if math.isfinite(value) and value >= 0 else None
+            return min(round(value, 1), IDLE_CAP) if math.isfinite(value) and value >= 0 else None
     except Exception:
         pass
     return None

@@ -52,6 +52,17 @@ class RestartTests(unittest.TestCase):
         self.assertEqual(stall["marks"], {"prompt": False, "separator": False, "loading": True, "login": False, "trust": False, "theme": False, "banner": False})
         self.assertIsNotNone(stall["read_idle_secs"])
 
+    def test_failed_second_spawn_does_not_close_first_terminal_again(self):
+        first = Frozen()
+        first.terminated = first.closed = 0
+        first.terminate_tree = lambda: setattr(first, "terminated", first.terminated + 1)
+        first.close = lambda: setattr(first, "closed", first.closed + 1)
+        with tempfile.TemporaryDirectory() as folder,                 patch.object(agy_session, "_spawn_terminal", side_effect=[first, QuotaError("pty_unavailable")]),                 patch.object(agy_session, "RESTART_STALL_SECS", 0.2), patch.object(agy_session, "RESTART_MIN_REMAINING", 0.5),                 patch("time.sleep", side_effect=lambda n: None):
+            with self.assertRaises(QuotaError) as caught:
+                agy_session.capture_usage_screen("agy", folder, timeout=1.5)
+        self.assertEqual(str(caught.exception), "pty_unavailable")
+        self.assertEqual((first.terminated, first.closed), (1, 1))
+
     def test_no_restart_when_little_time_remains(self):
         first = Frozen()
         with patch.object(agy_session, "RESTART_MIN_REMAINING", 100):
