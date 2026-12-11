@@ -1,3 +1,15 @@
+# v0.6.9 — Antigravity の起動し直し
+
+- Antigravity の残量取得で、agy の起動直後に画面が約 15 秒止まった場合、agy を終了して 1 回だけ起動し直します。締切の 50 秒の範囲内で行います。
+- 取得が時間切れになったときの記録を増加しました。止まった画面の種類を示す目印、受信量、最後の受信からの秒数、PC のアイドル秒数と画面ロックの有無、起動し直しの有無、agy のバージョン、agy 自身のログに起動完了などが表示されたかどうかです。画面ロックの有無は Windows のみで、Mac はアイドル秒数のみです。数値と真偽値だけを保存し、画面の文字、ログの文字列、メールアドレスは保存しません。外部へは送りません。
+- agy が初期設定前の配色選択画面を表示しているとき、「初期設定が済んでいません」と正しく表示されるよう修正しました。
+
+English:
+
+- When reading Antigravity usage, if the screen stalls for about 15 seconds right after agy starts, agy is now closed and started again once. This happens within the 50-second deadline.
+- The record for a timed-out read now includes more detail: a marker for the kind of screen it stalled on, the amount received, seconds since the last data arrived, PC idle seconds and whether the screen is locked, whether a restart happened, the agy version, and whether agy's own log showed startup completing. Screen lock status is Windows only; Mac records idle seconds only. Only numbers and true/false values are saved. Screen text, log text and email addresses are not stored, and nothing is sent externally.
+- Fixed the message when agy shows its color theme selection before initial setup: it now correctly reports that setup is not finished.
+
 # v0.6.8 — Antigravity の時間切れの記録
 
 - Antigravity の残量の読み取りが時間切れになったとき、停止した段階、その段階の経過秒、画面が最後に変化してからの秒、表示されたグループ数と枠数を失敗の記録に残すようにしました。画面の文字やメールアドレスは保存しません。
