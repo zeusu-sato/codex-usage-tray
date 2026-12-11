@@ -130,6 +130,7 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
                     and deadline - time.monotonic() >= RESTART_MIN_REMAINING):
                 restarted = True
                 _shutdown(terminal)
+                terminal = None
                 banner_escapes = 0
                 start()
                 continue
@@ -207,5 +208,6 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
                            "log": read_log(spawned_at, getattr(terminal, "pid", None))}
         raise
     finally:
-        _shutdown(terminal, send if phase >= 2 else None)
+        if terminal is not None:
+            _shutdown(terminal, send if phase >= 2 else None)
 

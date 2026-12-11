@@ -92,7 +92,7 @@ class StallTests(unittest.TestCase):
 
     def test_invalid_stall_records_are_dropped(self):
         now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
-        bad = [dict(GOOD, phase="a@b.c"), dict(GOOD, phase_secs=-1), dict(GOOD, idle_secs=float("inf")), dict(GOOD, idle_secs=999),
+        bad = [dict(GOOD, phase="a@b.c"), dict(GOOD, phase=["prompt_wait"]), dict(GOOD, phase_secs=-1), dict(GOOD, idle_secs=float("inf")), dict(GOOD, idle_secs=999),
                dict(GOOD, groups=True), dict(GOOD, limits=9), dict(GOOD, extra=1), "text", None,
                {k: v for k, v in GOOD.items() if k != "log"}, dict(OLD, restarted=True),
                dict(GOOD, restarted=1), dict(GOOD, bytes=True), dict(GOOD, bytes=100_000_001), dict(GOOD, bytes=1.5),
