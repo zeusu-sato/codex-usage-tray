@@ -13,7 +13,10 @@ from quota_support import agy_session
 from quota_support.errors import QuotaError
 
 IDENTITY = {"client_id": "cli-path", "cli_version": "1.5.20", "extension_version": "standalone", "binary_path": "agy", "binary_size": 1, "binary_mtime_ns": 1}
-GOOD = {"phase": "usage_screen", "phase_secs": 12.3, "idle_secs": 4.5, "groups": 1, "limits": 2}
+OLD = {"phase": "usage_screen", "phase_secs": 12.3, "idle_secs": 4.5, "groups": 1, "limits": 2}
+MARKS = {"prompt": True, "separator": False, "loading": False, "login": False, "trust": False, "theme": False, "banner": False}
+GOOD = dict(OLD, restarted=True, marks=MARKS, bytes=1234, read_idle_secs=3.2, user_idle_secs=600.5, locked=False, agy_version="1.5.20",
+            log={"startup": True, "load_code_assist": False, "fetch_models": False, "last_secs": 1.5})
 PARTIAL = b"\x1b[3;1HModels & Quota\r\nAccount: secret@example.invalid\r\nGEMINI MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nFive Hour Limit Remaining\r\n"
 
 
@@ -47,7 +50,8 @@ class StallTests(unittest.TestCase):
         self.assertIn(str(error), ("timeout", "usage_screen_missing"))
         self.assertEqual(error.stall["phase"], "usage_screen")
         self.assertEqual((error.stall["groups"], error.stall["limits"]), (1, 2))
-        self.assertTrue(quota.stall_valid(error.stall))
+        self.assertTrue(quota.stall_valid(dict(error.stall, agy_version=None)))
+        self.assertEqual(set(error.stall), set(GOOD) - {"agy_version"})
         self.assertNotIn("example", json.dumps(error.stall))
 
     def test_silent_prompt_stalls_in_first_phase(self):
@@ -72,10 +76,33 @@ class StallTests(unittest.TestCase):
             quota.quota_command(folder, now + timedelta(minutes=12))
             self.assertNotIn("stall", json.loads(path.read_text(encoding="utf-8"))["failures"][-1])
 
+    def test_old_and_new_formats_and_optional_none_are_accepted(self):
+        for stall in (OLD, GOOD, dict(GOOD, read_idle_secs=None, user_idle_secs=None, locked=None, agy_version=None, log=None),
+                      dict(GOOD, log=dict(GOOD["log"], last_secs=-5))):
+            self.assertTrue(quota.stall_valid(stall), stall)
+
+    def test_agy_version_comes_from_client_identity(self):
+        now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
+        for version, expected in (("1.5.20", "1.5.20"), ("x@y.z", None)):
+            with tempfile.TemporaryDirectory() as folder, patch("client_registry.current_identity", return_value=dict(IDENTITY, cli_version=version)), patch("quota_support.agy_session.capture_usage_screen") as capture:
+                capture.side_effect = QuotaError("timeout", stall={k: v for k, v in GOOD.items() if k != "agy_version"})
+                quota.quota_command(folder, now)
+                stall = json.loads(Path(folder, "quota-state.json").read_text(encoding="utf-8"))["failures"][-1]["stall"]
+                self.assertEqual(stall["agy_version"], expected)
+
     def test_invalid_stall_records_are_dropped(self):
         now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
-        bad = [dict(GOOD, phase="a@b.c"), dict(GOOD, phase_secs=-1), dict(GOOD, idle_secs=float("inf")), dict(GOOD, idle_secs=999),
-               dict(GOOD, groups=True), dict(GOOD, limits=9), dict(GOOD, extra=1), "text", None]
+        bad = [dict(GOOD, phase="a@b.c"), dict(GOOD, phase=["prompt_wait"]), dict(GOOD, phase_secs=-1), dict(GOOD, idle_secs=float("inf")), dict(GOOD, idle_secs=999),
+               dict(GOOD, groups=True), dict(GOOD, limits=9), dict(GOOD, extra=1), "text", None,
+               {k: v for k, v in GOOD.items() if k != "log"}, dict(OLD, restarted=True),
+               dict(GOOD, restarted=1), dict(GOOD, bytes=True), dict(GOOD, bytes=100_000_001), dict(GOOD, bytes=1.5),
+               dict(GOOD, marks=dict(MARKS, prompt=1)), dict(GOOD, marks={"prompt": True}), dict(GOOD, marks=dict(MARKS, extra=True)),
+               dict(GOOD, read_idle_secs=60.1), dict(GOOD, read_idle_secs=True), dict(GOOD, user_idle_secs=31_536_001),
+               dict(GOOD, user_idle_secs=float("nan")), dict(GOOD, user_idle_secs=-1), dict(GOOD, locked=0),
+               dict(GOOD, agy_version="a@b.c"), dict(GOOD, agy_version="1.2"), dict(GOOD, agy_version=15),
+               dict(GOOD, log={"startup": True}), dict(GOOD, log=dict(GOOD["log"], startup=1)),
+               dict(GOOD, log=dict(GOOD["log"], last_secs=81)), dict(GOOD, log=dict(GOOD["log"], last_secs=-6)),
+               dict(GOOD, log=dict(GOOD["log"], last_secs=float("inf"))), dict(GOOD, log=dict(GOOD["log"], extra=1))]
         for stall in bad:
             self.assertFalse(quota.stall_valid(stall), stall)
         records = [{"at": now.isoformat(), "error": "timeout", "detail": None, "stall": item} for item in bad]
