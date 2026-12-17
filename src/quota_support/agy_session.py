@@ -190,6 +190,13 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
                                 for limits in groups.values()))
             if complete and time.monotonic() - changed >= 0.5:
                 return list(last)
+        groups = _scan_groups(last)
+        gemini = groups.get("gemini", {})
+        if ("Models & Quota" in "\n".join(last)
+                and any(line.strip().startswith("Account:") for line in last)
+                and set(gemini) == set(_LIMITS.values())
+                and all(entry == {"percent", "refresh"} for entry in gemini.values())):
+            return list(last)
         raise QuotaError("usage_screen_missing")
     except QuotaError as error:
         now = time.monotonic()

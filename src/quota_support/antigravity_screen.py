@@ -64,10 +64,13 @@ def parse_screen(lines, scope_salt):
                     entry["refresh_minutes"] = minutes
     if account is None:
         raise QuotaError("incompatible_screen", detail="missing_account")
-    if set(groups) != {"gemini", "claude_gpt"}:
+    if "gemini" not in groups:
         raise QuotaError("incompatible_screen", detail="missing_group")
-    if any(set(limits) != {"weekly", "five_hour"} for limits in groups.values()):
+    if set(groups["gemini"]) != {"weekly", "five_hour"}:
         raise QuotaError("incompatible_screen", detail="missing_limit")
-    if any(set(entry) != {"remaining_percent", "refresh_minutes"} for limits in groups.values() for entry in limits.values()):
+    if any(set(entry) != {"remaining_percent", "refresh_minutes"} for entry in groups["gemini"].values()):
         raise QuotaError("incompatible_screen", detail="missing_entry")
+    other = groups.get("claude_gpt", {})
+    if set(other) != {"weekly", "five_hour"} or any(set(entry) != {"remaining_percent", "refresh_minutes"} for entry in other.values()):
+        groups.pop("claude_gpt", None)
     return {"groups": groups, "scope_key": account}

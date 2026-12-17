@@ -35,7 +35,7 @@ def validate(snapshot):
         raise ValueError("Invalid snapshot")
     for key in ("windows", "other_windows"):
         windows = snapshot[key]
-        if not isinstance(windows, list) or len(windows) != 2:
+        if not isinstance(windows, list) or len(windows) not in ((0, 2) if key == "other_windows" else (2,)):
             raise ValueError("Invalid windows")
         for window, kind, duration in zip(windows, ("primary", "secondary"), (300, 10080)):
             if not isinstance(window, dict) or set(window) != {"kind", "duration_mins", "remaining_percent", "resets_at"} or window["kind"] != kind or window["duration_mins"] != duration or not 0 <= number(window["remaining_percent"]) <= 100:
@@ -60,6 +60,8 @@ def response(cache, now, folder=None):
     if snapshot:
         lines = []
         for group, windows in (("Gemini", snapshot["windows"]), ("Claude/GPT", snapshot["other_windows"])):
+            if not windows:
+                continue
             for window, label in ((windows[1], "Weekly"), (windows[0], "5時間枠")):
                 line = f'{group} {label}: 残り {int(window["remaining_percent"])}%'
                 if window["resets_at"] is not None:
@@ -116,7 +118,8 @@ def quota_command(folder, now, started=None):
             if cache.get("source") == source and attempted and attempted.tzinfo and 0 <= (now - attempted).total_seconds() < quota.MIN_REFRESH_SECONDS:
                 return response(cache, now, folder)
             if cache.get("source") != source:
-                cache = {"schema_version": 2, "failures": cache.get("failures", [])}
+                cache = {key: cache[key] for key in ("scope_salt", "account_scope", "history", "failures") if key in cache}
+                cache["schema_version"] = 2
             cache.update(source=source, attempted_at=now.isoformat(), last_ok=False)
             write_json(folder / "quota-state.json", cache)
             if DEADLINE - (time.monotonic() - started) < 8:
@@ -146,7 +149,7 @@ def quota_command(folder, now, started=None):
                     reset = None if minutes is None else math.ceil(captured_at + (minutes + 1) * 60)
                     result.append({"kind": kind, "duration_mins": duration, "remaining_percent": entry["remaining_percent"], "resets_at": reset})
                 return result
-            snapshot = {"windows": windows("gemini"), "other_windows": windows("claude_gpt"), "blocked": False, "credit": None}
+            snapshot = {"windows": windows("gemini"), "other_windows": windows("claude_gpt") if "claude_gpt" in payload["groups"] else [], "blocked": False, "credit": None}
             scope = payload["scope_key"]
             if cache.get("account_scope") != scope:
                 cache.pop("history", None)

@@ -1,3 +1,13 @@
+# v0.6.10 — Antigravity の残量取得の修正
+
+- Antigravity のアイコンが灰色のままになることがある問題を修正しました。agy の更新後も、同じアカウントの残量の推移を引き継ぎます。
+- Claude と GPT の枠が表示されていなくても、Gemini の残量がそろっていれば取得できるようにしました。
+
+English:
+
+- Fixed an issue where the Antigravity icon could remain gray. Usage history for the same account now carries over after an agy update.
+- Usage reads now succeed when the Gemini limits are complete, even if the Claude and GPT limits are not displayed.
+
 # v0.6.9 — Antigravity の起動し直し
 
 - Antigravity の残量取得で、agy の起動直後に画面が約 15 秒止まった場合、agy を終了して 1 回だけ起動し直します。締切の 50 秒の範囲内で行います。
