@@ -54,7 +54,9 @@ class SessionTests(unittest.TestCase):
             def __init__(self):
                 self.writes = []
                 self.terminated = self.closed = False
-                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "setup_one": b"Choose theme\r\n> Dark\r\n  Light\r\n  Auto", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "partial": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}[mode]
+                self.pending = {"ok": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "login": b"Please sign in", "setup": b"Choose theme\r\n> Dark\r\n> Light", "setup_one": b"Choose theme\r\n> Dark\r\n  Light\r\n  Auto", "trust": b"Do you trust this folder? Yes/No", "silent": b"", "exit": b"", "banner_trust": " ┃ esc to dismiss\r\nDo you trust this folder? Yes/No".encode(), "banner_words": " ┃ Sign in to try the new theme\r\n ┃ ● Option A\r\n ┃ ● Option B\r\n ┃ ESC TO DISMISS".encode(), "banner_inner_trust": " ┃ Do you trust this folder? (y/n)\r\n ┃ esc to dismiss".encode(), "hint": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "ambiguous": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high", "partial": b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"}.get(mode, b"")
+                if mode in ("gemini_only", "gemini_incomplete"):
+                    self.pending = b"\x1b[?1049h>\r\n auto \xc2\xb7 Gemini \xc2\xb7 high"
             def write(self, data):
                 self.writes.append(data)
                 if data == b"\x1b" and mode == "banner_words":
@@ -63,6 +65,10 @@ class SessionTests(unittest.TestCase):
                     self.pending = {"hint": b"\x1b[1;1H\x1b[2K/usage  Show models & quota\r\n\x1b[2K> /usage\r\n\x1b[2K", "ambiguous": b"\x1b[1;1H\x1b[2K> /usage\r\n\x1b[2K> /usage\r\n/usage  Show models & quota"}.get(mode, b"\x1b[1;1H\x1b[2K> /usage\r\n/usage  Show models & quota")
                 if data == b"\r":
                     self.pending = b"\x1b[3;1HModels & Quota\r\nAccount: user@example.invalid\r\nGEMINI MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nFive Hour Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nCLAUDE AND GPT MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nFive Hour Limit Remaining\r\n[===] 100.00%\r\nQuota available"
+                    if mode in ("gemini_only", "gemini_incomplete"):
+                        self.pending = self.pending.split(b"CLAUDE AND GPT MODELS")[0]
+                    if mode == "gemini_incomplete":
+                        self.pending = self.pending.rsplit(b"Quota available", 1)[0]
                     if mode == "partial":
                         self.full_screen = self.pending
                         self.pending = b"\x1b[3;1HModels & Quota\r\nAccount: user@example.invalid\r\nGEMINI MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available"
@@ -89,7 +95,7 @@ class SessionTests(unittest.TestCase):
             try:
                 result = agy_session.capture_usage_screen("agy", folder, timeout=timeout)
             except QuotaError as error:
-                result = str(error)
+                result = error if mode == "gemini_incomplete" else str(error)
         self.assertTrue(terminal.terminated and terminal.closed)
         return result, terminal.writes
 
@@ -98,6 +104,17 @@ class SessionTests(unittest.TestCase):
         self.assertIn("Models & Quota", "\n".join(result))
         self.assertEqual(writes.count(b"/usage"), 1)
         self.assertEqual(writes.count(b"\r"), 1)
+
+    def test_gemini_only_returns_at_deadline(self):
+        from quota_support.antigravity_screen import parse_screen
+        result, _ = self.run_session("gemini_only", 1.2)
+        self.assertNotIn("claude_gpt", parse_screen(result, b"x" * 32)["groups"])
+
+    def test_incomplete_gemini_records_stall(self):
+        result, _ = self.run_session("gemini_incomplete", 1.2)
+        self.assertEqual(str(result), "usage_screen_missing")
+        self.assertEqual(result.stall["phase"], "usage_screen")
+        self.assertEqual(result.stall["groups"], 1)
 
     def test_waits_for_partial_screens(self):
         result, writes = self.run_session("partial", 4)

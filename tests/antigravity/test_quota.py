@@ -121,7 +121,7 @@ class QuotaTests(unittest.TestCase):
             "refresh_format": [line.replace("6d 11h 50m", "30s") for line in LINES],
             "refresh_range": [line.replace("2h 20m", "5h 1m") for line in LINES],
             "missing_account": LINES[1:],
-            "missing_group": LINES[:8],
+            "missing_group": LINES[:1],
             "missing_limit": LINES[:5] + LINES[8:],
             "missing_entry": LINES[:3] + LINES[4:],
         }
@@ -210,3 +210,41 @@ class QuotaTests(unittest.TestCase):
             state = json.loads(path.read_text(encoding='utf-8'))
             self.assertEqual(len(bytes.fromhex(state['scope_salt'])), 32)
             self.assertEqual(len(state['history'][0]['samples']), 1)
+
+    def test_source_change_preserves_history_and_failures(self):
+        from client_registry import ClientError
+        now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY) as identity, patch('quota_support.agy_session.capture_usage_screen', return_value=LINES) as capture:
+            path = Path(folder, 'quota-state.json')
+            quota.quota_command(folder, now)
+            initial = json.loads(path.read_text(encoding='utf-8'))
+            identity.side_effect = ClientError('unavailable')
+            quota.quota_command(folder, now + timedelta(minutes=6))
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['history'], initial['history'])
+            identity.side_effect = None
+            identity.return_value = dict(IDENTITY, binary_mtime_ns=2)
+            capture.side_effect = QuotaError('not_logged_in')
+            quota.quota_command(folder, now + timedelta(minutes=12))
+            state = json.loads(path.read_text(encoding='utf-8'))
+            self.assertEqual(state['history'], initial['history'])
+            self.assertEqual(state['scope_salt'], initial['scope_salt'])
+            capture.side_effect = None
+            capture.return_value = [line.replace('2h 20m', '2h 2m').replace('6d 11h 50m', '6d 11h 32m') for line in LINES]
+            quota.quota_command(folder, now + timedelta(minutes=18))
+            self.assertEqual(len(json.loads(path.read_text(encoding='utf-8'))['history'][0]['samples']), 2)
+            identity.return_value = dict(IDENTITY, binary_mtime_ns=3)
+            capture.return_value = [line.replace('user@example.invalid', 'other@example.invalid') for line in capture.return_value]
+            quota.quota_command(folder, now + timedelta(minutes=24))
+            self.assertEqual(len(json.loads(path.read_text(encoding='utf-8'))['history'][0]['samples']), 1)
+
+    def test_gemini_only_replaces_previous_other_windows(self):
+        now = datetime(2026, 11, 30, 7, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen', return_value=LINES) as capture:
+            quota.quota_command(folder, now)
+            capture.return_value = LINES[:8]
+            result = quota.quota_command(folder, now + timedelta(minutes=6))
+            state = json.loads(Path(folder, 'quota-state.json').read_text(encoding='utf-8'))
+            self.assertTrue(result['ok'])
+            self.assertEqual(state['snapshot']['other_windows'], [])
+            self.assertEqual(len(result['detail'].splitlines()), 2)
+            self.assertNotIn('Claude/GPT', result['detail'])

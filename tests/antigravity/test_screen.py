@@ -46,8 +46,7 @@ class ScreenTests(unittest.TestCase):
             self.assertNotIn("nobody@example.invalid", str(error.exception))
         with self.assertRaises(QuotaError):
             self.parse(SCREEN + ["GEMINI MODELS"])
-        with self.assertRaises(QuotaError):
-            self.parse(SCREEN[:-2])
+        self.assertNotIn("claude_gpt", self.parse(SCREEN[:-2])["groups"])
 
     def test_refresh_bounds_and_required_sections(self):
         for value in ("8d", "7d 1m", "24h", "60m", "3h 60m"):
@@ -58,7 +57,11 @@ class ScreenTests(unittest.TestCase):
         with self.assertRaises(QuotaError):
             self.parse(SCREEN[1:])
         with self.assertRaises(QuotaError):
-            self.parse(SCREEN[:8])
+            self.parse(SCREEN[:7])
+
+    def test_incomplete_claude_group_is_omitted(self):
+        self.assertNotIn("claude_gpt", self.parse(SCREEN[:14])["groups"])
+        self.assertNotIn("claude_gpt", self.parse(SCREEN[:9])["groups"])
 
 
 if __name__ == "__main__":
