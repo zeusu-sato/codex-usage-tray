@@ -17,6 +17,7 @@ OLD = {"phase": "usage_screen", "phase_secs": 12.3, "idle_secs": 4.5, "groups": 
 MARKS = {"prompt": True, "separator": False, "loading": False, "login": False, "trust": False, "theme": False, "banner": False}
 GOOD = dict(OLD, restarted=True, marks=MARKS, bytes=1234, read_idle_secs=3.2, user_idle_secs=600.5, locked=False, agy_version="1.5.20",
             log={"startup": True, "load_code_assist": False, "fetch_models": False, "last_secs": 1.5})
+SEEN = {"header": True, "account": True, "gemini": {"weekly": "pr", "five_hour": ""}, "claude_gpt": {"weekly": None, "five_hour": None}}
 PARTIAL = b"\x1b[3;1HModels & Quota\r\nAccount: secret@example.invalid\r\nGEMINI MODELS\r\nWeekly Limit Remaining\r\n[===] 100.00%\r\nQuota available\r\nFive Hour Limit Remaining\r\n"
 
 
@@ -51,8 +52,17 @@ class StallTests(unittest.TestCase):
         self.assertEqual(error.stall["phase"], "usage_screen")
         self.assertEqual((error.stall["groups"], error.stall["limits"]), (1, 2))
         self.assertTrue(quota.stall_valid(dict(error.stall, agy_version=None)))
-        self.assertEqual(set(error.stall), set(GOOD) - {"agy_version"})
+        self.assertEqual(set(error.stall), (set(GOOD) | {"seen"}) - {"agy_version"})
         self.assertNotIn("example", json.dumps(error.stall))
+        self.assertEqual(error.stall["seen"], SEEN)
+
+    def test_old_records_without_seen_and_bad_seen(self):
+        self.assertTrue(quota.stall_valid(GOOD))
+        self.assertTrue(quota.stall_valid(dict(GOOD, seen=SEEN)))
+        for seen in (dict(SEEN, header=1), dict(SEEN, email="a@b.c"), {k: v for k, v in SEEN.items() if k != "account"},
+                     dict(SEEN, gemini={"weekly": "pr"}), dict(SEEN, gemini={"weekly": "x@y", "five_hour": None}),
+                     dict(SEEN, gemini={"weekly": ["p"], "five_hour": None}), dict(SEEN, claude_gpt="pr"), None, "text"):
+            self.assertFalse(quota.stall_valid(dict(GOOD, seen=seen)), seen)
 
     def test_silent_prompt_stalls_in_first_phase(self):
         class Silent(Terminal):
