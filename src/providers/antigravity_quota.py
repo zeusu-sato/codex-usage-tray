@@ -10,7 +10,7 @@ import client_registry
 import quota_monitor as quota
 import usage_forecast
 from providers.antigravity_stall import DEADLINE, stall_valid
-from providers.claude_quota import align_reset_history
+from providers.antigravity_history import align_history
 from quota_support.antigravity_screen import parse_screen
 from quota_support.codex_reply import JST, number, reset_time, stale_note
 from storage import read_json, write_json
@@ -154,7 +154,7 @@ def quota_command(folder, now, started=None):
             if cache.get("account_scope") != scope:
                 cache.pop("history", None)
             else:
-                cache["history"] = align_reset_history(cache.get("history"), snapshot["windows"], now.timestamp())
+                cache["history"] = align_history(cache.get("history"), snapshot["windows"], now.timestamp())
             cache["history"] = usage_forecast.record(cache.get("history"), snapshot["windows"], now.timestamp())
             cache.update(snapshot=snapshot, account_scope=scope, fetched_at=now.isoformat(), last_ok=True)
             cache.pop("error", None)
