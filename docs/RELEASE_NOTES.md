@@ -1,3 +1,13 @@
+# v0.6.11 — Antigravity の灰色アイコンの修正
+
+- Antigravity のアイコンが灰色のまま続く問題を修正しました。Ultra プランなどで残量が補充されたり、リセット時刻が揺れたりすると、残量の推移の記録が消えていました。前回と今回のリセット時刻がどちらも 120 秒以上先なら同じ期間として記録を引き継ぎ、同じ期間の中で残量が増えたときは過去の記録に増加分を足します。
+- 取得が止まったときの失敗の記録に、/usage 画面のどの部分が見えていたかを残すようにしました。画面の文字やメールアドレスは保存しません。
+
+English:
+
+- Fixed an issue where the Antigravity icon could stay gray. When usage was refilled (for example on the Ultra plan) or the reset time drifted, the usage history was discarded. If both the previous and current reset times are at least 120 seconds away, they are now treated as the same period and the history carries over. If the remaining amount rises within the same period, the increase is added to past samples.
+- When a read stalls, the failure record now notes which parts of the /usage screen were visible. Screen text and email addresses are not saved.
+
 # v0.6.10 — Antigravity の残量取得の修正
 
 - Antigravity のアイコンが灰色のままになることがある問題を修正しました。agy の更新後も、同じアカウントの残量の推移を引き継ぎます。
