@@ -41,6 +41,18 @@ def _scan_groups(lines):
     return groups
 
 
+def _seen(lines, groups):
+    """Which parts of the usage screen are visible, as fixed names and flags."""
+    text = "\n".join(lines)
+    seen = {"header": "Models & Quota" in text,
+            "account": any(line.strip().startswith("Account:") for line in lines)}
+    for name in _GROUPS.values():
+        seen[name] = {limit: ("".join(c for c, part in (("p", "percent"), ("r", "refresh")) if part in groups[name][limit])
+                              if limit in groups.get(name, {}) else None)
+                      for limit in _LIMITS.values()}
+    return seen
+
+
 def _shutdown(terminal, send=None):
     """Stop agy politely when asked, then always kill its descendants."""
     try:
@@ -211,7 +223,7 @@ def _capture_usage_screen(argv, workspace, *, timeout=50.0):
                            "bytes": min(received, 100_000_000),
                            "read_idle_secs": None if last_read is None else round(now - last_read, 1),
                            "user_idle_secs": diagnostics.user_idle_secs(),
-                           "locked": diagnostics.screen_locked(),
+                           "locked": diagnostics.screen_locked(), "seen": _seen(last, groups),
                            "log": read_log(spawned_at, getattr(terminal, "pid", None))}
         raise
     finally:
