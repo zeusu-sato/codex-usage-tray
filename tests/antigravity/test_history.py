@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+import usage_forecast
 from providers import antigravity_quota as quota
 from providers.antigravity_history import align_history
 
@@ -37,12 +38,38 @@ class HistoryTests(unittest.TestCase):
                 result = quota.quota_command(folder, START + timedelta(minutes=5 * step))
             self.assertNotEqual(result['forecast']['status'], 'collecting')
 
-    def test_refill_adds_delta_and_keeps_samples(self):
+    def test_refill_raises_samples_to_current_value(self):
         saved = history(10000, [[100.0, 50.0], [400.0, 49.0]])
         aligned = align_history(saved, [window(49.5, 10300)], 500.0)
-        self.assertEqual(aligned, history(10300, [[100.0, 50.5], [400.0, 49.5]]))
+        self.assertEqual(aligned, history(10300, [[100.0, 50.0], [400.0, 49.5]]))
         capped = align_history(history(10000, [[100.0, 99.9], [400.0, 99.8]]), [window(100, 10300)], 500.0)
         self.assertEqual(capped[0]["samples"], [[100.0, 100], [400.0, 100]])
+
+    def test_weekly_rounding_oscillation_does_not_predict_shortage(self):
+        for hours in (1, 4, 16):
+            with self.subTest(hours=hours):
+                saved = []
+                for step in range(hours * 12 + 1):
+                    now = 100000 + step * 300
+                    current = {"kind": "primary", "duration_mins": 10080,
+                               "remaining_percent": 87 + step % 2,
+                               "resets_at": 100000 + 10080 * 60 + (step % 3 - 1) * 60}
+                    saved = usage_forecast.record(align_history(saved, [current], now), [current], now)
+                result = usage_forecast.assess_one(current, saved[0]["samples"], now, "week")
+                self.assertNotEqual(result["status"], "at_risk")
+                self.assertNotEqual(result["status"], "collecting")
+
+    def test_refills_preserve_net_spent(self):
+        saved = []
+        for step, remaining in enumerate((95, 92, 93, 90, 91, 88)):
+            now = 100000 + step * 300
+            current = {"kind": "primary", "duration_mins": 10080,
+                       "remaining_percent": remaining,
+                       "resets_at": 100000 + 10080 * 60 + (step % 3 - 1) * 60}
+            saved = usage_forecast.record(align_history(saved, [current], now), [current], now)
+        samples = saved[0]["samples"]
+        self.assertEqual(samples[0][1] - samples[-1][1], 95 - 88)
+        self.assertEqual([point[0] for point in samples], [100000 + step * 300 for step in range(6)])
 
     def test_passed_reset_starts_new_history(self):
         with tempfile.TemporaryDirectory() as folder, patch('client_registry.current_identity', return_value=IDENTITY), patch('quota_support.agy_session.capture_usage_screen') as capture:
