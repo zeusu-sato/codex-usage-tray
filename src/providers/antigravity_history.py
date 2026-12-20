@@ -7,8 +7,8 @@ RESET_MARGIN_SECONDS = 120
 def align_history(history, windows, timestamp):
     """Treat windows whose old and new resets are both still ahead as one period.
 
-    The history key moves to the new reset time. A refill is added to every saved
-    sample (capped at 100) so the series stays non-increasing and record() keeps it.
+    The history key moves to the new reset time. A refill raises each saved sample to at least the current value, preserving
+    timestamps and the non-increasing series.
     """
     result = {}
     for (kind, duration, old_reset), samples in usage_forecast.valid_history(history).items():
@@ -20,7 +20,7 @@ def align_history(history, windows, timestamp):
             reset = matches[0]["resets_at"]
             delta = matches[0]["remaining_percent"] - samples[-1][1] if samples else 0
             if delta > 0:
-                samples = [[t, min(100, value + delta)] for t, value in samples]
+                samples = [[t, max(value, matches[0]["remaining_percent"])] for t, value in samples]
         entry = {"kind": kind, "duration_mins": duration, "resets_at": reset, "samples": samples}
         other = result.get((kind, duration, reset))
         if other is None or (samples and (not other["samples"] or samples[-1][0] > other["samples"][-1][0])):
