@@ -1,3 +1,11 @@
+# v0.6.12 — Antigravity の不足見込みの修正
+
+- Antigravity の不足見込みが、一時的な増減で誤って赤になることがあった問題を修正しました。
+
+English:
+
+- Fixed an issue where temporary changes in Antigravity usage could incorrectly show a red shortage forecast.
+
 # v0.6.11 — Antigravity の灰色アイコンの修正
 
 - Antigravity のアイコンが灰色のまま続く問題を修正しました。Ultra プランなどで残量が補充されたり、リセット時刻が揺れたりすると、残量の推移の記録が消えていました。前回と今回のリセット時刻がどちらも 120 秒以上先なら同じ期間として記録を引き継ぎ、同じ期間の中で残量が増えたときは過去の記録に増加分を足します。
